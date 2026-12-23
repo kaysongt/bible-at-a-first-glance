@@ -106,8 +106,10 @@
     paint(); App.live(paint);
     return nav;
   }
-  App.audPicker = (current, choose) => el('fieldset.segments.editions', null, el('legend.sr', null, t('edition')), ['adults', 'teens', 'kids'].map(a =>
-    el('label', {data: {aud: a}}, el('input', {type: 'radio', name: 'edition', value: a, checked: a === current, onchange: () => choose(a)}), el('span', null, t(a)))));
+  // Each picker is its own group, so the one in the welcome sheet cannot clear the one on the page.
+  let pickers = 0;
+  App.audPicker = (current, choose, group = 'edition-' + (++pickers)) => el('fieldset.segments.editions', null, el('legend.sr', null, t('edition')), ['adults', 'teens', 'kids'].map(a =>
+    el('label', {data: {aud: a}}, el('input', {type: 'radio', name: group, value: a, checked: a === current, onchange: () => choose(a)}), el('span', null, t(a)))));
 
   App.pickDate = async (iso, aud) => {
     const book = await App.edition(aud), today = D.today(), first = App.lang === 'en' ? 0 : 1;

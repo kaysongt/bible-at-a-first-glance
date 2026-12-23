@@ -1,6 +1,6 @@
 'use strict';
 // Offline reading and reminders. SHELL is written by tools/stamp.cjs; run it after changing any file listed there.
-const VERSION = '91cd5ccb7e1e';
+const VERSION = '09cbbf2a9f6b';
 const SHELL = ["./","fonts/atkinson-400.woff2","fonts/atkinson-700.woff2","fonts/fraunces-opsz-italic.woff2","fonts/fraunces-opsz.woff2","fonts/manrope-wght.woff2","fonts/quicksand-700.woff2","icons/apple-touch.png","icons/badge.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/maskable-512.png","js/account.js","js/app.js","js/bible.js","js/bibleviews.js","js/core.js","js/i18n.js","js/passages.js","js/plans.js","js/planviews.js","js/scene.js","js/store.js","js/today.js","js/you.js","manifest.webmanifest","style.css"];
 const LIBRARY = 'library';
 

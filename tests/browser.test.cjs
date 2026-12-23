@@ -63,8 +63,15 @@ test('browser', all, async t => {
       await box.getByRole('radio', {name: 'Enfants'}).check();
       await box.getByRole('button', {name: 'Commencer à lire'}).click();
       assert.equal(await page.evaluate(() => document.body.dataset.aud), 'kids');
+      await page.locator('main .editions input[value=kids]:checked').waitFor({state: 'attached'}); // once the Kids edition has arrived
       await page.reload(); await page.locator('main h1').waitFor();
       assert.equal(await page.locator('dialog[open]').count(), 0);
+      await done(page);
+    }),
+    job('welcome closed without a choice leaves Adults selected on the page', async () => {
+      const page = await open('#/today', {welcomed: false});
+      await page.locator('dialog .button.primary').click();
+      assert(await page.locator('main .editions').getByRole('radio', {name: 'Adults'}).isChecked());
       await done(page);
     }),
     job('mark as read, streak, undo, calendar', async () => {
