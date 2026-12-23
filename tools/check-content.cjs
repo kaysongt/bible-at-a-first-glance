@@ -11,16 +11,12 @@ function readData(file, name) {
   assert(src.startsWith(prefix), file);
   return JSON.parse(src.slice(prefix.length).replace(/;$/, ''));
 }
-for (const file of ['index.html','style.css','devotionals.js','reader.js']) check(file);
-for (const font of ['fraunces-opsz.woff2','fraunces-opsz-italic.woff2','manrope-wght.woff2','quicksand-700.woff2','OFL.txt']) check('fonts/' + font);
-const books = readData('devotional-data.js','DEVOTIONAL_BOOKS');
-const ptScript = fs.readFileSync(path.join(dist, 'pt-teens.js'), 'utf8').trim();
-const assignment = 'DEVOTIONAL_BOOKS["pt-teens"] = ';
-assert(ptScript.startsWith(assignment));
-books['pt-teens'] = JSON.parse(ptScript.slice(assignment.length).replace(/;$/, ''));
+for (const file of ['index.html','style.css','sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png']) check(file);
+for (const font of ['fraunces-opsz.woff2','fraunces-opsz-italic.woff2','manrope-wght.woff2','quicksand-700.woff2','OFL.txt','atkinson-400.woff2','atkinson-700.woff2','Atkinson-LICENSE.txt']) check('fonts/' + font);
+const json = file => JSON.parse(fs.readFileSync(path.join(dist, file), 'utf8'));
+const books = {};
+for (const lang of ['en','es','pt','fr']) for (const group of ['adults','teens','kids']) books[lang + '-' + group] = json('data/' + lang + '-' + group + '.json');
 check('books/365-dias-de-upgrade-adolescentes.pdf');
-const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
-assert(/src="devotional-data\.js"[\s\S]+src="pt-teens\.js"[\s\S]+src="devotionals\.js"/.test(html));
 const headings = ['Quem sou em Cristo', 'Para refletir', 'Desafio', 'Oração', 'Declaro', 'Para ler mais'];
 const numbers = text => text.match(/\d+/g) || [];
 books['pt-teens'].forEach(([title, blocks], i) => {
@@ -51,11 +47,23 @@ for (const group of ['adults','kids','teens']) {
   }
 }
 assert.equal(count,4380);
-const passages = readData('passages.js','PASSAGES');
+const passages = readData('js/passages.js','PASSAGES');
 assert.equal(passages.length,3);
 for (const {id,verses,starts} of passages) {
   assert.equal(verses.length,starts.length,id);
   assert(starts.every((t,i) => Number.isFinite(t) && (i ? t > starts[i-1] : t === 0)),id);
   for (const ext of ['mp3','jpg']) check('media/' + id + '.' + ext);
 }
+let chapters = 0;
+for (const lang of ['en','es','pt','fr']) {
+  const files = fs.readdirSync(path.join(dist, 'bible', lang));
+  assert.equal(files.length, 66, lang + ' Bible books');
+  for (const f of files) for (const [i, chapter] of json('bible/' + lang + '/' + f).entries()) {
+    const verses = chapter.filter(b => b[0] !== 'h').flatMap(b => b.slice(1).filter((x, j) => j % 2 === 0 && x));
+    assert(verses.length && verses[0] === 1 && verses.every((v, j) => !j || v > verses[j-1]), lang + ' ' + f + ' chapter ' + (i+1));
+    chapters++;
+  }
+}
+assert.equal(chapters, 4 * 1189);
+console.log('Verified four Bibles of 66 books and 1,189 chapters.');
 console.log('Verified 4,380 readings, 12 editions, all Portuguese Teens sections and reference numbers, three timed passages and local assets.');

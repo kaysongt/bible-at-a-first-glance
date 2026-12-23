@@ -1,0 +1,13 @@
+{
+  // One deploy serves the reader (dist/) and its accounts, sync and reminders (server/). See README.md.
+  "name": "bible-at-a-glance",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {"directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*"]},
+  "d1_databases": [
+    // Paste the id that "npx wrangler d1 create bible-at-a-glance" prints.
+    {"binding": "DB", "database_name": "bible-at-a-glance", "database_id": "00000000-0000-0000-0000-000000000000"}
+  ],
+  "triggers": {"crons": ["*/5 * * * *"]},
+  "observability": {"enabled": true}
+}
