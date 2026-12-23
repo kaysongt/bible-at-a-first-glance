@@ -1,5 +1,7 @@
 # Bible at a Glance
 
+[Open the app](https://bible-at-a-glance.cozydigital.workers.dev)
+
 Dr. Kay Ijisesan’s *365 Days of Upgrade* for Adults, Teens and Kids, with reading plans, the whole Bible and daily tracking, in English, Spanish, Portuguese and French.
 
 - **Today** opens on today’s reading. Press *Mark as read* and the sun comes up.
@@ -24,10 +26,12 @@ npm run dev
 
 ## Put it online
 
-The reader, accounts and reminders deploy together to Cloudflare Workers with a D1 database.
+The reader, accounts and reminders deploy together to Cloudflare Workers with a D1 database. This is already set up: to publish a change, run `npx wrangler login` once, then `npm run deploy`.
+
+To set it up again in another Cloudflare account:
 
 1. `npx wrangler login`
-2. `npx wrangler d1 create bible-at-a-glance`, then paste the id it prints into `wrangler.jsonc`.
+2. `npx wrangler d1 create bible-at-a-glance`, then put the id it prints in `wrangler.jsonc`.
 3. `npx wrangler d1 execute bible-at-a-glance --remote --file server/schema.sql`
 4. `node tools/push_keys.mjs https://your-site.example` (skip this if `.dev.vars` exists)
 5. `npm run deploy`
@@ -35,7 +39,7 @@ The reader, accounts and reminders deploy together to Cloudflare Workers with a 
 
 Keep `.dev.vars` private and backed up. New keys switch off every reminder people have set.
 
-After the first deploy, change `og:image` in `dist/index.html` to a full address so shared links show the picture. If the site moves to a new address, progress kept only on a device stays with the old address. People with accounts sign in and find everything.
+If the address changes, update `og:url` and `og:image` in `dist/index.html`. If the site moves to a new address, progress kept only on a device stays with the old address. People with accounts sign in and find everything.
 
 ## Change something
 
