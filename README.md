@@ -1,21 +1,66 @@
-# Bible at a First Glance
+# Bible at a Glance
 
-[Open the reader](https://bible-at-a-glance-reader.out440129.chatgpt.site/#devotionals) · [Portuguese Teens PDF](dist/books/365-dias-de-upgrade-adolescentes.pdf)
+Dr. Kay Ijisesan’s *365 Days of Upgrade* for Adults, Teens and Kids, with reading plans, the whole Bible and daily tracking, in English, Spanish, Portuguese and French.
 
-Dr. Kay Ijisesan’s *365 Days of Upgrade* reader includes Adults, Teens and Kids in English, Spanish, French and Portuguese. Choose **Português** and **Adolescentes** to open the Portuguese Teens edition. The reader remembers your edition and reading date on the device. Read-aloud depends on installed voices.
+- **Today** opens on today’s reading. Press *Mark as read* and the sun comes up.
+- **Plans** has 24 plans. Start one, pause it, move it to today, or leave it.
+- **Bible** has 66 books in each language, with highlights, notes, saved verses, listening and pictures to share.
+- **You** shows streaks, the year, saved verses, account, daily reminder and reading comfort.
 
-## Portuguese Teens
+Everything works without an account and is kept on the device. Accounts and reminders need the small server described below. Without it the app hides them and still offers a calendar reminder.
 
-The 365 daily readings are an AI-assisted translation draft for editorial review, aimed at European Portuguese. The biblical texts use the existing Portuguese collection where passages match, with translated excerpts for the other passages. They are not an official Portuguese NKJV edition. Please review the language and biblical wording before treating this as a finished book.
+## Run it here
 
-Edit [dist/pt-teens.js](dist/pt-teens.js) in calendar order. The other 11 editions are in [dist/devotional-data.js](dist/devotional-data.js). The PDF has one page per day after the cover, with bookmarks for all 12 months.
+For the reader alone: `python -m http.server 8080 --directory dist`, then open http://localhost:8080.
 
-## Run locally
+With accounts and reminders:
 
-Serve `dist/` as a static website with `python -m http.server 8080 --directory dist`, then open [the local reader](http://localhost:8080/#devotionals).
+```bash
+npm install
+npm run db:local
+node tools/push_keys.mjs https://your-site.example
+npm run dev
+```
 
-- Run `node tools/check-content.cjs` to verify content and assets.
-- To regenerate the Teens PDF after edits, install ReportLab with `python -m pip install reportlab` and run `python tools/teens_pdf.py`.
-- Run `python tools/export.py out` to build a standalone reader and editable archive.
+## Put it online
 
-Original devotional content © 2026 Kay Ijisesan. Bundled font licenses are in [dist/fonts/OFL.txt](dist/fonts/OFL.txt).
+The reader, accounts and reminders deploy together to Cloudflare Workers with a D1 database.
+
+1. `npx wrangler login`
+2. `npx wrangler d1 create bible-at-a-glance`, then paste the id it prints into `wrangler.jsonc`.
+3. `npx wrangler d1 execute bible-at-a-glance --remote --file server/schema.sql`
+4. `node tools/push_keys.mjs https://your-site.example` (skip this if `.dev.vars` exists)
+5. `npm run deploy`
+6. `npx wrangler secret bulk .dev.vars`
+
+Keep `.dev.vars` private and backed up. New keys switch off every reminder people have set.
+
+After the first deploy, change `og:image` in `dist/index.html` to a full address so shared links show the picture. If the site moves to a new address, progress kept only on a device stays with the old address. People with accounts sign in and find everything.
+
+## Change something
+
+- Readings: `dist/data/{language}-{edition}.json`, 365 entries in calendar order.
+- Interface words: `dist/js/i18n.js`, always in all four languages.
+- Plans: `dist/js/plans.js`.
+- After any change to the app’s own files, run `node tools/stamp.cjs` so installed copies update.
+- `npm run check` verifies content and assets. `npm test` covers tracking, wording and the server. `npm run test:browser` drives the app in a browser while `npm run dev` is running.
+- `python tools/teens_pdf.py` rebuilds the Portuguese Teens PDF (needs `reportlab`).
+- `python tools/export.py out` builds a single-file reader and a source archive.
+- `node tools/build_bible.cjs FOLDER` rebuilds the Bibles. Sources are in [dist/bible/SOURCES.md](dist/bible/SOURCES.md).
+
+## How tracking works
+
+Each finished reading is one small record with the local date it was finished. Streaks and totals are always worked out from those records. When devices sync, the newest change to each record wins, so they agree whatever order they connect in. See the top of `dist/js/store.js`.
+
+## What the server keeps
+
+Name, email, a salted hash of a key made from the password on the device (never the password), and the reading records. A reminder adds a time, a time zone and the browser’s notification address. Notifications are sent empty and the device fills in the words. Deleting an account removes all of it.
+
+There is no email service, so a forgotten password is reset with the recovery code shown at sign-up.
+
+## Rights and review
+
+- Devotional content © 2026 Kay Ijisesan. The English editions quote the New King James Version.
+- The Portuguese Teens edition is an AI-assisted draft for editorial review, aimed at European Portuguese. It is not an official Portuguese NKJV edition.
+- Bible reader: World English Bible, Reina-Valera 1909 and J.N. Darby are in the public domain. Bíblia Livre is CC BY 3.0 BR and its credit in the app must stay.
+- Fonts: [OFL.txt](dist/fonts/OFL.txt) and [Atkinson-LICENSE.txt](dist/fonts/Atkinson-LICENSE.txt).

@@ -3,246 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" id="theme-color" content="#f4eee2">
+  <title>Bible at a Glance</title>
+  <meta name="description" content="Dr. Kay Ijisesan’s 365 Days of Upgrade, reading plans and the whole Bible in English, Spanish, Portuguese and French.">
+  <meta name="theme-color" id="theme-color" content="#f6f0e4">
   <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="At a Glance">
-  <meta name="description" content="Dr. Kay Ijisesan’s 365 Days of Upgrade devotionals and an audio Scripture reader that follows each verse.">
-  <title>Bible at a Glance</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2315372d'/%3E%3Cg fill='none' stroke='%23e2c57f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' transform='translate(4.8 5.5) scale(1.7)'%3E%3Cpath d='M8 27V14a8 8 0 0 1 16 0v13M5 27h22M10.5 27a5.5 5.5 0 0 1 11 0M16 15v2.5m-4.2-.3 1.3 1.6m7.1-1.6-1.3 1.6'/%3E%3C/g%3E%3C/svg%3E">
+  <meta property="og:title" content="Bible at a Glance">
+  <meta property="og:description" content="A few quiet minutes, every day.">
+  <meta property="og:image" content="icons/share.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch.png">
   <link rel="stylesheet" href="style.css">
-  <script defer src="passages.js"></script>
-  <script defer src="devotional-data.js"></script>
-  <script defer src="pt-teens.js"></script>
-  <script defer src="devotionals.js"></script>
-  <script defer src="reader.js"></script>
+  <script defer src="js/core.js"></script>
+  <script defer src="js/store.js"></script>
+  <script defer src="js/plans.js"></script>
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/bible.js"></script>
+  <script defer src="js/passages.js"></script>
+  <script defer src="js/scene.js"></script>
+  <script defer src="js/account.js"></script>
+  <script defer src="js/today.js"></script>
+  <script defer src="js/planviews.js"></script>
+  <script defer src="js/bibleviews.js"></script>
+  <script defer src="js/you.js"></script>
+  <script defer src="js/app.js"></script>
 </head>
-<body data-theme="paper">
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="rail">
-    <a class="brand" href="#devotionals" aria-label="Bible at a Glance, today’s devotional">
-      <span class="mark" data-icon="mark"></span>
-      <span class="wordmark">Bible <em>at a</em> Glance</span>
-    </a>
-    <nav class="tabs" aria-label="Main navigation">
-      <a href="#devotionals" data-page="devotionals"><span class="tab-icon" data-icon="sunrise"></span><span class="tab-label">Devotional</span></a>
-      <a href="#reader" data-page="reader"><span class="tab-icon" data-icon="book"></span><span class="tab-label">Scripture</span></a>
-      <a href="#library" data-page="library"><span class="tab-icon" data-icon="library"></span><span class="tab-label">Library</span></a>
-      <a href="#bookmarks" data-page="bookmarks"><span class="tab-icon" data-icon="bookmark"></span><span class="tab-label">Saved</span><span id="saved-count" class="count"></span></a>
-    </nav>
-    <div class="rail-foot">
-      <p class="rail-book"><span>365 Days of Upgrade</span> by Dr. Kay Ijisesan</p>
-      <p>Scripture samples: World English Bible</p>
-    </div>
+<body data-theme="paper" data-size="2" data-aud="adults">
+  <a class="skip" href="#main" data-t="skip">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="#/today"><span id="mark"></span><span class="wordmark">Bible <em>at a</em> Glance</span></a>
+    <button class="round" type="button" id="comfort-button" data-t-label="settings" aria-haspopup="dialog"><span class="aa" aria-hidden="true">Aa</span></button>
   </header>
-
-  <main id="main" tabindex="-1">
-    <div class="topbar">
-      <span class="top-mark" data-icon="mark"></span>
-      <h1 id="page-title">Devotional</h1>
-          <label class="language" hidden>
-            <span class="sr" id="dev-language-label">Language</span>
-            <span class="language-icon" data-icon="globe"></span>
-            <span class="language-name" aria-hidden="true"><span class="lang-full"></span><span class="lang-code"></span></span>
-            <select id="dev-language">
-              <option value="en" lang="en">English</option>
-              <option value="es" lang="es">Español</option>
-              <option value="pt" lang="pt">Português</option>
-              <option value="fr" lang="fr">Français</option>
-            </select>
-            <span class="language-chevron" data-icon="chevronDown"></span>
-          </label>
-      <button class="icon-button appearance" id="appearance" type="button" aria-haspopup="dialog" aria-label="Reading appearance" title="Reading appearance"><span class="aa" aria-hidden="true">Aa</span></button>
-    </div>
-
-    <section id="devotionals" class="page" hidden aria-label="365 Days of Upgrade" data-audience="adults">
-      <div class="dawn" aria-hidden="true"></div>
-      <template id="scene-adults">
-        <svg viewBox="0 0 360 175" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <circle cx="197" cy="63" r="42" fill="#fff6bc" opacity=".82"/>
-          <g fill="none" stroke="#fffde7" opacity=".55"><circle cx="197" cy="63" r="51"/><circle cx="197" cy="63" r="61"/></g>
-          <path fill="#91b3a0" d="M0 96 47 74 62 80 81 74 135 96 181 74 194 81 218 67 297 99 360 55V175H0Z"/>
-          <path fill="#649384" d="M0 68 42 92 70 91 140 119 220 86 242 90 315 67 360 85V175H0Z"/>
-          <path fill="#376e65" d="M0 112 32 107 85 121 161 133 224 111 265 113 360 76V175H0Z"/>
-          <path fill="#174e49" d="M0 108Q50 118 108 143T270 130L360 100V175H0Z"/>
-          <path fill="#103d38" d="M0 142Q116 187 237 149L360 121V175H0Z"/>
-          <g stroke="#2d6053" stroke-width="1.6" fill="none"><path d="M118 25q6-1 10 4 3-7 10-7M145 37q4-2 7 2 3-5 8-5M103 41q3 0 5 3 3-4 7-4"/></g>
-        </svg>
-      </template>
-      <template id="scene-teens">
-        <svg viewBox="0 0 360 175" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <circle cx="189" cy="70" r="46" fill="#ffedb6"/>
-          <path d="M-18 98 Q32 60 107 93T234 75T387 60V175H0Z" fill="#edaa78"/>
-          <path d="M0 92Q68 127 156 100T360 97V175H0Z" fill="#d37752"/>
-          <path d="M0 124Q61 87 149 130T360 87V175H0Z" fill="#af5245"/>
-          <path d="M0 150Q63 174 164 130T360 145V175H0Z" fill="#813d45"/>
-          <path d="M0 121Q54 131 108 154T360 145V175H0Z" fill="#512d40"/>
-          <path d="M0 139Q112 187 191 138M0 148Q81 182 139 160" stroke="#ffe3b0" fill="none" opacity=".65"/>
-          <path fill="#fffaea" d="m138 15 2 9 9 2-9 2-2 9-2-9-9-2 9-2zm-21 20 1 5 5 1-5 1-1 5-1-5-5-1 5-1zM324 30l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/>
-        </svg>
-      </template>
-      <template id="scene-kids">
-        <svg viewBox="0 0 360 175" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <g fill="none" stroke-width="8">
-            <circle cx="245" cy="142" r="103" stroke="#fc7760"/><circle cx="245" cy="142" r="95" stroke="#ffac35"/><circle cx="245" cy="142" r="87" stroke="#ffdd60"/><circle cx="245" cy="142" r="79" stroke="#51be9a"/><circle cx="245" cy="142" r="71" stroke="#7384d8"/>
-          </g>
-          <path fill="#fffdf3" d="M0 36Q10 21 23 29C31 8 65 10 67 32Q82 27 94 42H0ZM0 139Q16 128 34 135C43 94 98 94 109 126Q127 110 145 120C168 81 220 108 218 136L360 105V175H0Z"/>
-          <path fill="#65beac" d="M0 133Q76 108 151 150T360 108V175H0Z"/>
-          <path fill="#3496a7" d="M0 152Q66 172 182 142T360 136V175H0Z"/>
-          <path fill="#fff3a3" d="m121 24 4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1zM319 58l4 8 9 2-7 6 2 8-8-4-8 4 2-8-7-6 9-2z"/>
-        </svg>
-      </template>
-      <div class="dev-layout">
-        <div class="dev-tools">
-          <fieldset class="shelf" id="dev-audience">
-            <legend class="sr" id="dev-audience-label">Edition</legend>
-          </fieldset>
-        </div>
-
-        <article class="dev-sheet" id="dev-sheet" aria-labelledby="dev-title">
-          <header class="dev-head">
-            <div class="dev-dateline">
-              <button type="button" class="date-button" id="dev-date-button" aria-haspopup="dialog">
-                <span id="dev-date"></span><span class="date-chevron" data-icon="chevronDown"></span>
-              </button>
-              <span class="today-tag" id="dev-today-tag" hidden></span>
-              <span class="dev-daynum" id="dev-daynum"></span>
-            </div>
-            <h2 id="dev-title"></h2>
-            <p id="dev-translation" class="translation-note" hidden>Tradução para português em revisão</p>
-          </header>
-          <div id="dev-body"></div>
-          <footer class="dev-foot">
-            <nav class="dev-pager" id="dev-pager" aria-label="Daily readings">
-              <button type="button" class="pager-link prev" id="dev-prev-day"><span class="pager-dir"><span data-icon="chevronLeft"></span><span class="pager-label"></span></span><span class="pager-title"></span></button>
-              <button type="button" class="pager-link next" id="dev-next-day"><span class="pager-dir"><span class="pager-label"></span><span data-icon="chevronRight"></span></span><span class="pager-title"></span></button>
-            </nav>
-          </footer>
-        </article>
-
-        <aside class="book-card" aria-labelledby="dev-book">
-          <div class="cover-frame">
-            <img id="dev-cover" width="216" height="322" alt="" hidden>
-            <div class="type-cover" id="dev-type-cover" aria-hidden="true"><span class="type-cover-mark" data-icon="mark"></span><span class="type-cover-title"></span><span class="type-cover-author">Kay Ijisesan</span></div>
-          </div>
-          <div class="book-info">
-            <p class="eyebrow" id="dev-edition"></p>
-            <h3 id="dev-book"></h3>
-            <p class="dev-author">Dr. Kay Ijisesan</p>
-            <div class="year-progress">
-              <div class="year-track" aria-hidden="true"><span id="dev-progress"></span></div>
-              <span id="dev-progress-label"></span>
-            </div>
-            <a id="dev-original" class="original-link" target="_blank" rel="noopener"><span data-icon="download"></span><span class="original-text"></span></a>
-            <small class="copyright">© 2026 Kay Ijisesan</small>
-          </div>
-        </aside>
-      </div>
-
-      <div class="dock dev-dock" id="dev-dock">
-        <p id="dev-status" role="status"></p>
-        <div class="dock-bar">
-          <button type="button" class="dock-icon" id="dev-prev"><span data-icon="chevronLeft"></span></button>
-          <button type="button" class="dock-today" id="dev-today"></button>
-          <button type="button" class="dock-listen" id="dev-listen" aria-pressed="false"><span class="listen-icon" data-icon="play"></span><span class="listen-label"></span></button>
-          <button type="button" class="dock-icon" id="dev-next"><span data-icon="chevronRight"></span></button>
-        </div>
-      </div>
-    </section>
-
-    <section id="reader" class="page" hidden aria-label="Read and listen">
-      <header class="hero" id="hero">
-        <div class="hero-art" id="hero-art"></div>
-        <div class="hero-copy">
-          <p class="eyebrow hero-meta" id="hero-meta"></p>
-          <h2 id="passage-title"></h2>
-          <p id="hero-reference"></p>
-          <button id="hero-play" class="hero-play" type="button"></button>
-        </div>
-      </header>
-
-
-      <article class="scripture" aria-labelledby="text-title">
-        <header class="sheet-head">
-          <h2 id="text-title"></h2>
-          <p class="translation">World English Bible</p>
-        </header>
-        <div id="verses"></div>
-        <footer class="source"><a id="source" target="_blank" rel="noopener">Read the full chapter at eBible.org <span data-icon="external"></span></a></footer>
-        <a class="today-link" id="today-link" href="#devotionals">
-        <span class="today-link-icon" data-icon="sunrise"></span>
-        <span class="today-link-copy"><small id="today-link-kicker"></small><strong id="today-link-title"></strong></span>
-        <span class="today-link-arrow" data-icon="chevronRight"></span>
-      </a>
-        <section class="next-panel" aria-labelledby="next-heading">
-          <p class="eyebrow" id="next-heading">Up next</p>
-          <button class="next-card" id="next-passage" type="button"><span class="next-art"></span><span class="next-copy"><small></small><strong></strong></span><span class="next-chevron" data-icon="chevronRight"></span></button>
-        </section>
-      </article>
-
-      <section class="dock player" aria-label="Audio player">
-        <p class="error" role="alert" id="audio-error" hidden></p>
-        <div class="player-bar">
-          <button class="player-play" id="play" type="button" aria-label="Play passage"></button>
-          <div class="player-meta">
-            <p class="player-line"><strong id="player-book"></strong><span id="verse-counter"></span></p>
-            <p class="time"><span id="elapsed">0:00</span><span aria-hidden="true"> / </span><span id="duration"></span></p>
-          </div>
-          <label class="speed"><span class="sr">Playback speed</span><select id="speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
-          <div class="seek-wrap">
-            <label class="sr" for="seek">Audio position</label>
-            <input type="range" id="seek" min="0" max="100" value="0" step="0.1">
-          </div>
-          <div class="player-skip">
-            <button class="icon-button" id="prev" type="button" aria-label="Previous verse" title="Previous verse"><span data-icon="previous"></span></button>
-            <button class="icon-button" id="next" type="button" aria-label="Next verse" title="Next verse"><span data-icon="next"></span></button>
-          </div>
-        </div>
-      </section>
-    </section>
-
-    <section id="library" class="page" hidden aria-labelledby="library-heading">
-      <header class="page-intro">
-        <p class="eyebrow">World English Bible · Narrated</p>
-        <h2 id="library-heading">Passage library</h2>
-        <p>Read along as each verse is spoken. Your place is kept for every passage.</p>
-      </header>
-      <div id="library-list" class="library-list"></div>
-    </section>
-
-    <section id="bookmarks" class="page" hidden aria-labelledby="bookmarks-heading">
-      <header class="page-intro">
-        <p class="eyebrow">On this device</p>
-        <h2 id="bookmarks-heading">Saved verses</h2>
-        <p>Tap the ribbon beside any verse to keep it here.</p>
-      </header>
-      <div id="bookmark-list"></div>
-    </section>
-  </main>
-
-  <dialog id="settings" class="sheet" aria-labelledby="settings-title">
-    <div class="sheet-grip" aria-hidden="true"></div>
-    <div class="dialog-header"><h2 id="settings-title">Reading appearance</h2><button id="close-settings" class="icon-button" type="button" aria-label="Close settings"><span data-icon="close"></span></button></div>
-    <fieldset><legend>Text size</legend><div class="choice-group sizes" id="size-choices"></div></fieldset>
-    <p class="type-preview" id="type-preview">In the beginning was the Word, and the Word was with God.</p>
-    <fieldset><legend>Page</legend><div class="choice-group themes" id="theme-choices"></div></fieldset>
-  </dialog>
-
-  <dialog id="date-dialog" class="sheet" aria-labelledby="date-title">
-    <div class="sheet-grip" aria-hidden="true"></div>
-    <div class="dialog-header"><h2 id="date-title"></h2><button id="date-close" class="icon-button" type="button"><span data-icon="close"></span></button></div>
-    <div class="month-nav">
-      <button type="button" class="icon-button" id="month-prev"><span data-icon="chevronLeft"></span></button>
-      <h3 id="month-name" aria-live="polite"></h3>
-      <button type="button" class="icon-button" id="month-next"><span data-icon="chevronRight"></span></button>
-    </div>
-    <div class="day-grid" id="day-grid" role="group" aria-labelledby="month-name"></div>
-    <button type="button" class="pill-button" id="date-today"></button>
-  </dialog>
-
-  <div class="sr" role="status" id="notice"></div>
+  <nav class="tabs" aria-label="Main menu" data-t-label="navigation">
+    <a href="#/today" data-tab="today"><span class="glyph" data-icon="today"></span><span data-t="today">Today</span></a>
+    <a href="#/plans" data-tab="plans"><span class="glyph" data-icon="plans"></span><span data-t="plans">Plans</span></a>
+    <a href="#/bible" data-tab="bible"><span class="glyph" data-icon="bible"></span><span data-t="bible">Bible</span></a>
+    <a href="#/you" data-tab="you"><span class="glyph" data-icon="you"></span><span data-t="you">You</span></a>
+  </nav>
+  <main id="main" tabindex="-1"><noscript>Turn on JavaScript to read here.</noscript></main>
+  <div id="toast" class="toast" role="status"></div>
+  <dialog id="sheet" class="sheet" aria-labelledby="sheet-title"></dialog>
   <audio id="audio" preload="metadata"></audio>
-  <noscript><p class="noscript">Enable JavaScript to read the devotionals and use the read-along player.</p></noscript>
 </body>
 </html>

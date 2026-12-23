@@ -8,8 +8,7 @@ from reportlab.lib.utils import simpleSplit
 from reportlab.pdfbase.pdfmetrics import stringWidth
 
 dist = Path(__file__).resolve().parents[1] / "dist"
-source = (dist/"pt-teens.js").read_text(encoding="utf8")
-books = json.loads(source.split(" = ", 1)[1].strip().removesuffix(";"))
+books = json.loads((dist/"data/pt-teens.json").read_text(encoding="utf8"))
 assert len(books) == 365
 target = dist/"books/365-dias-de-upgrade-adolescentes.pdf"
 W, H, M = 490, 750, 33

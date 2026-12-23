@@ -1,0 +1,17 @@
+{
+  "name": "bible-at-a-glance",
+  "private": true,
+  "scripts": {
+    "check": "node tools/check-content.cjs && node tools/stamp.cjs --check",
+    "test": "node --test tests/tracking.test.cjs tests/strings.test.cjs tests/server.test.mjs",
+    "test:browser": "node --test --test-timeout=60000 tests/browser.test.cjs",
+    "db:local": "wrangler d1 execute bible-at-a-glance --local --file server/schema.sql",
+    "dev": "wrangler dev --local --test-scheduled",
+    "deploy": "node tools/stamp.cjs && npm run check && npm test && wrangler deploy"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0",
+    "playwright": "^1.50.0",
+    "wrangler": "^4.100.0"
+  }
+}

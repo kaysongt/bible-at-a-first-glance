@@ -1,0 +1,119 @@
+'use strict';
+(() => {
+  const {$, el, t, dates: D} = App;
+  const store = App.store = App.createStore(localStorage);
+  store.migrate();
+  const guess = () => { for (const l of navigator.languages || []) { const code = l.slice(0, 2).toLowerCase(); if (App.LANGS[code]) return code; } return 'en'; };
+  App.lang = store.pref('lang') in App.LANGS ? store.pref('lang') : guess();
+
+  let live = [], leaving = [], track = null, turn = 0, shownDay = D.today();
+  App.live = fn => live.push(fn);
+  App.leaving = fn => leaving.push(fn);
+  store.onchange(keys => { if (keys.some(k => k.startsWith('pref:') || k === '*')) appearance(); for (const fn of [...live]) fn(keys); });
+
+  function appearance() {
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches, theme = store.pref('theme', 'auto'), b = document.body;
+    b.dataset.theme = theme === 'auto' ? (dark ? 'night' : 'paper') : theme;
+    b.dataset.size = store.pref('size', 2);
+    b.dataset.font = store.pref('font', 'book');
+    b.dataset.motion = store.pref('motion', 'full');
+    $('theme-color').content = b.dataset.theme === 'night' ? '#0f1614' : '#f6f0e4';
+  }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', appearance);
+
+  function shell() {
+    document.documentElement.lang = App.lang;
+    document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
+    document.querySelectorAll('[data-t-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.tLabel)); });
+    document.querySelectorAll('[data-icon]').forEach(n => { n.innerHTML = App.icon(n.dataset.icon); });
+    const mark = App.arch(0); mark.id = 'mark'; $('mark').replaceWith(mark);
+  }
+  App.setLang = lang => {
+    App.lang = lang; store.setPref('lang', lang); shell(); tellWorker();
+    const open = $('sheet').classList.contains('welcome') && $('sheet').open;
+    App.switching = open;
+    App.go(true).then(() => { if (open) { App.welcome(); App.switching = false; $('welcome-language').focus(); } });
+  };
+
+  const int = s => /^\d{1,3}$/.test(s || '') ? +s : 0;
+  function match(hash) {
+    const [name, a, b, c] = hash.replace(/^#\/?/, '').split('/');
+    if (name === 'day' && D.valid(a || '')) return ['today', () => App.views.reading({iso: a})];
+    if (name === 'plans') return ['plans', App.views.plans];
+    if (name === 'plan' && App.plan(a)) {
+      const plan = App.plan(a), day = int(b), item = int(c) - 1;
+      if (plan.days[day - 1]?.[item] !== undefined) return ['plans', () => App.views.planItem({plan, day, item})];
+      if (plan.days[day - 1]) return ['plans', () => App.views.planDay({plan, day})];
+      return ['plans', () => App.views.plan({plan})];
+    }
+    if (name === 'listen' || name === 'library') { const passage = PASSAGES.find(p => p.id === a); if (passage) return ['bible', () => App.views.listen({passage})]; }
+    if (name === 'bible' || name === 'reader' || name === 'library') {
+      const book = App.BOOKS.find(x => x.code === a), chapter = int(b), last = App.device().place || ['JHN', 1];
+      return ['bible', () => App.views.bible(book && chapter >= 1 && chapter <= book.chapters ? {code: a, chapter, verse: int(c)} : {code: last[0], chapter: last[1]})];
+    }
+    if (name === 'you' || name === 'bookmarks') return ['you', App.views.you];
+    return ['today', () => App.views.reading({iso: D.today()})];
+  }
+  // Draws the current address. `keep` holds the scroll position, for a redraw of the same page.
+  App.go = async (keep = false) => {
+    const mine = ++turn, [tab, render] = match(location.hash), main = $('main');
+    if (!keep) App.closeSheet();
+    App.speaker.stop();
+    leaving.forEach(fn => fn());
+    live = []; leaving = []; track = null; shownDay = D.today();
+    document.body.dataset.tab = tab;
+    document.body.dataset.aud = store.pref('aud', 'adults');
+    document.querySelectorAll('[data-tab]').forEach(a => { if (a.dataset.tab === tab && a !== document.body) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    main.setAttribute('aria-busy', 'true');
+    const y = scrollY, slow = setTimeout(() => { if (mine === turn && !keep) main.replaceChildren(el('p.loading', {role: 'status'}, App.arch(0.5), t('loading'))); }, 250);
+    let view;
+    try { view = await render(); }
+    catch (error) {
+      console.error(error);
+      view = {title: t('appName'), node: el('div.view.column.empty', null, App.arch(0.1, '.huge'), el('h1', {tabIndex: -1}, t('loadFailed')), el('button.button.primary', {type: 'button', onclick: () => App.go()}, t('retry')))};
+    }
+    clearTimeout(slow);
+    if (mine !== turn) return;
+    main.replaceChildren(view.node);
+    main.removeAttribute('aria-busy');
+    document.title = view.title + ', ' + t('appName');
+    track = view.track || null;
+    if (keep) scrollTo({top: y, behavior: 'instant'});
+    else { scrollTo({top: 0, behavior: 'instant'}); if (App.started) main.querySelector('h1')?.focus({preventScroll: true}); }
+    if (view.after) view.after();
+    App.started = true;
+    follow();
+  };
+  // The sun in the small arch at the top follows how far you have read.
+  const follow = () => {
+    document.body.classList.toggle('scrolled', scrollY > 8);
+    let rise = 0;
+    if (track) { const r = track.getBoundingClientRect(); rise = Math.max(0, Math.min(1, (innerHeight * 0.75 - r.top) / r.height)); }
+    $('mark').style.setProperty('--rise', rise.toFixed(3));
+  };
+  addEventListener('scroll', follow, {passive: true});
+  addEventListener('resize', follow);
+  addEventListener('hashchange', () => App.go());
+  // The app may stay open overnight. When it comes back on a new day, "today" must be today.
+  const newDay = () => { if (!document.hidden && shownDay !== D.today() && !$('sheet').open && !/TEXTAREA|INPUT/.test(document.activeElement?.tagName)) App.go(); };
+  document.addEventListener('visibilitychange', newDay);
+  setInterval(newDay, 60000);
+  addEventListener('storage', () => { store.reload(); });
+  addEventListener('beforeinstallprompt', event => { event.preventDefault(); App.installPrompt = event; });
+
+  // The offline worker writes reminder messages in the reader's language.
+  const tellWorker = async () => { try { const c = await caches.open('library'); await c.put('reader-settings', new Response(JSON.stringify({lang: App.lang, aud: store.pref('aud', 'adults')}))); } catch { /* no offline support */ } };
+  store.onchange(keys => { if (keys.includes('pref:aud')) tellWorker(); });
+  if ('serviceWorker' in navigator && !globalThis.EMBEDDED_DATA && /^http/.test(location.protocol)) {
+    const had = navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(reg => reg.addEventListener('updatefound', () => {
+      const next = reg.installing;
+      next.addEventListener('statechange', () => { if (next.state === 'installed' && had) App.say(t('updateReady'), {label: t('refresh'), run: () => { next.postMessage('activate'); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {once: true}); }}); });
+    })).catch(() => {});
+  }
+  document.querySelector('.skip').onclick = event => { event.preventDefault(); $('main').focus(); };
+  $('comfort-button').onclick = App.comfortSheet;
+  appearance(); shell(); tellWorker();
+  App.go().then(() => { if (!store.pref('welcomed') && document.body.dataset.tab === 'today') App.welcome(); });
+  App.account.start().then(() => { if (App.account.user && store.owner) store.setPref('name', App.account.user.name || null); });
+})();

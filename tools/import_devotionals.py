@@ -195,8 +195,9 @@ def build(folder):
             assert len(book)==365, (key, len(book))
             print(key, len(book))
             books[key]=book
-    data=json.dumps(books,ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
-    (ROOT/"dist/devotional-data.js").write_text("const DEVOTIONAL_BOOKS = "+data+";\n",encoding="utf8")
+    for key, book in books.items():
+        text=json.dumps(book,ensure_ascii=False,separators=(",",":"))
+        (ROOT/f"dist/data/{key}.json").write_text(text+"\n",encoding="utf8")
 
 
 if __name__=="__main__":
