@@ -129,11 +129,21 @@
   const tellWorker = async () => { try { const c = await caches.open('library'); await c.put('reader-settings', new Response(JSON.stringify({lang: App.lang, aud: store.pref('aud', 'adults')}))); } catch { /* no offline support */ } };
   store.onchange(keys => { if (keys.includes('pref:aud')) tellWorker(); });
   if ('serviceWorker' in navigator && !globalThis.EMBEDDED_DATA && /^http/.test(location.protocol)) {
+    // A new version takes over by itself: at once if nobody has touched the page yet, otherwise when they next look away.
     const had = navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').then(reg => reg.addEventListener('updatefound', () => {
-      const next = reg.installing;
-      next.addEventListener('statechange', () => { if (next.state === 'installed' && had) App.say(t('updateReady'), {label: t('refresh'), run: () => { next.postMessage('activate'); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {once: true}); }}); });
-    })).catch(() => {});
+    let fresh = false, touched = false;
+    for (const kind of ['pointerdown', 'keydown', 'wheel']) addEventListener(kind, () => { touched = true; }, {once: true, passive: true});
+    const swap = () => {
+      if (!fresh || (touched && !document.hidden) || App.speaker.on || !$('audio').paused) return;
+      document.activeElement?.blur(); // a note being written is saved first
+      location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { fresh = true; swap(); } });
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const look = () => reg.update().catch(() => {}); // browsers put this off while a picture is moving
+      document.addEventListener('visibilitychange', () => { if (document.hidden) swap(); else look(); });
+      if (had) look();
+    }).catch(() => {});
   }
   document.querySelector('.skip').onclick = event => { event.preventDefault(); $('main').focus(); };
   $('comfort-button').onclick = App.comfortSheet;

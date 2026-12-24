@@ -273,6 +273,30 @@ test('browser', all, async t => {
       a.errors.length = b.errors.length = 0;
       await done(a); await done(b);
     }),
+    job('a new version takes over by itself', async () => {
+      const dist = path.resolve(__dirname, '../dist'), types = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp'};
+      let release = 1;
+      const server = http.createServer((q, r) => {
+        const f = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
+        fs.readFile(f, (e, d) => {
+          if (!e && f.endsWith('sw.js')) d = String(d).replace(/VERSION = '\w+'/, "VERSION = 'v" + release + "'");
+          if (!e && f.endsWith('index.html')) d = String(d).replace('<html ', '<html data-release="' + release + '" ');
+          r.writeHead(e ? 404 : 200, {'content-type': types[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache'}); r.end(d);
+        });
+      });
+      await new Promise(ok => server.listen(0, ok));
+      const base = 'http://localhost:' + server.address().port + '/', page = await open('#/today', {base});
+      const at = n => page.waitForFunction(n => document.documentElement.dataset.release === String(n) && document.querySelector('main h1'), n);
+      await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await at(1);
+      release = 2; await page.reload(); await at(2); // untouched: it changes over at once
+      release = 3; await page.mouse.click(200, 5); await page.locator('.note-field textarea').fill('half a thought');
+      await page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update())); await page.waitForTimeout(1500);
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.release), '2', 'never in the middle of reading');
+      await page.evaluate(() => { Object.defineProperty(document, 'hidden', {value: true}); document.dispatchEvent(new Event('visibilitychange')); });
+      await at(3);
+      assert(JSON.stringify(await records(page)).includes('half a thought'));
+      await page.context().close(); server.close();
+    }),
     job('a plain web host without the server still works', async () => {
       const dist = path.resolve(__dirname, '../dist'), types = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml'};
       const server = http.createServer((q, r) => { const f = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname.replace(/^\/sub/, '').replace(/\/$/, '/index.html'))); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, {'content-type': types[path.extname(f)] || 'application/octet-stream'}); r.end(d); }); });

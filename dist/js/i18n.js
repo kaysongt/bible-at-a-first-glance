@@ -221,8 +221,6 @@
     offlineProgress: ['Saving {n} of 66 books', 'Guardando {n} de 66 libros', 'A guardar {n} de 66 livros', 'Enregistrement : {n} livres sur 66'],
     offlineDone: ['The whole Bible is on this device', 'Toda la Biblia está en este dispositivo', 'Toda a Bíblia está neste dispositivo', 'Toute la Bible est sur cet appareil'],
     install: ['Add to my home screen', 'Añadir a mi pantalla de inicio', 'Adicionar ao ecrã principal', 'Ajouter à l’écran d’accueil'],
-    updateReady: ['A new version is ready', 'Hay una versión nueva', 'Há uma nova versão', 'Une nouvelle version est prête'],
-    refresh: ['Refresh', 'Actualizar', 'Atualizar', 'Actualiser'],
     about: ['About and credits', 'Acerca de y créditos', 'Sobre e créditos', 'À propos et crédits'],
     aboutBook: ['Devotional readings © 2026 Kay Ijisesan.', 'Lecturas devocionales © 2026 Kay Ijisesan.', 'Leituras devocionais © 2026 Kay Ijisesan.', 'Méditations © 2026 Kay Ijisesan.'],
     aboutBible: ['Bible reader: World English Bible, Reina-Valera 1909 and Bible J.N. Darby (public domain). Bíblia Livre © 2018 Diego Santos, Mario Sérgio and Marco Teles, CC BY 3.0 BR, with footnotes left out.', 'Lector de la Biblia: World English Bible, Reina-Valera 1909 y Bible J.N. Darby (dominio público). Bíblia Livre © 2018 Diego Santos, Mario Sérgio y Marco Teles, CC BY 3.0 BR, sin las notas al pie.', 'Leitor da Bíblia: World English Bible, Reina-Valera 1909 e Bible J.N. Darby (domínio público). Bíblia Livre © 2018 Diego Santos, Mario Sérgio e Marco Teles, CC BY 3.0 BR, sem as notas de rodapé.', 'Lecteur biblique : World English Bible, Reina-Valera 1909 et Bible J.N. Darby (domaine public). Bíblia Livre © 2018 Diego Santos, Mario Sérgio et Marco Teles, CC BY 3.0 BR, sans les notes.'],
