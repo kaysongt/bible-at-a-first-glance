@@ -1,6 +1,6 @@
 # Bible at a Glance
 
-[Open the app](https://thekti.org)
+[Open the app](https://bible.thekti.org)
 
 Dr. Kay Ijisesan’s *365 Days of Upgrade* for Adults, Teens and Kids, with reading plans, the whole Bible and daily tracking, in English, Spanish, Portuguese and French.
 
