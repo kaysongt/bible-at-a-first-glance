@@ -1,14 +1,19 @@
 'use strict';
 // Offline reading and reminders. SHELL is written by tools/stamp.cjs; run it after changing any file listed there.
-const VERSION = '0396361f07b8';
+const VERSION = 'e43fe37e6cf5';
 const SHELL = ["./","fonts/atkinson-400.woff2","fonts/atkinson-700.woff2","fonts/manrope-wght.woff2","fonts/newsreader-opsz-italic.woff2","fonts/newsreader-opsz.woff2","fonts/quicksand-700.woff2","icons/apple-touch.png","icons/badge.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/maskable-512.png","js/account.js","js/app.js","js/bible.js","js/bibleviews.js","js/core.js","js/guide.js","js/i18n.js","js/passages.js","js/places.js","js/plans.js","js/planviews.js","js/scene.js","js/share.js","js/store.js","js/today.js","js/you.js","manifest.webmanifest","style.css"];
 const LIBRARY = 'library';
 
-self.addEventListener('install', event => event.waitUntil(caches.open('shell-' + VERSION).then(c => c.addAll(SHELL.map(url => new Request(url, {cache: 'reload'}))))));
-self.addEventListener('message', event => { if (event.data === 'activate') self.skipWaiting(); });
+self.addEventListener('install', event => event.waitUntil((async () => {
+  await (await caches.open('app-' + VERSION)).addAll(SHELL.map(url => new Request(url, {cache: 'reload'})));
+  await self.skipWaiting(); // the page decides when to reload, see app.js
+})()));
 self.addEventListener('activate', event => event.waitUntil((async () => {
-  for (const name of await caches.keys()) if (name.startsWith('shell-') && name !== 'shell-' + VERSION) await caches.delete(name);
+  const names = await caches.keys(), before = names.some(name => name.startsWith('shell-'));
+  for (const name of names) if (/^(app|shell)-/.test(name) && name !== 'app-' + VERSION) await caches.delete(name);
   await self.clients.claim();
+  // Versions up to December 2026 kept their files in "shell-" and waited for a tap to update, so their pages are reloaded from here.
+  if (before) for (const client of await self.clients.matchAll({type: 'window'})) client.navigate(client.url).catch(() => {});
 })()));
 self.addEventListener('fetch', event => {
   const {request} = event, url = new URL(request.url);
@@ -37,7 +42,7 @@ self.addEventListener('fetch', event => {
     return;
   }
   event.respondWith((async () => {
-    const cache = await caches.open('shell-' + VERSION);
+    const cache = await caches.open('app-' + VERSION);
     return await cache.match(request.mode === 'navigate' ? './' : request, {ignoreSearch: true}) || fetch(request);
   })());
 });
