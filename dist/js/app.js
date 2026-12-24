@@ -17,8 +17,10 @@
     b.dataset.size = store.pref('size', 2);
     b.dataset.font = store.pref('font', 'book');
     b.dataset.motion = store.pref('motion', 'full');
-    $('theme-color').content = b.dataset.theme === 'night' ? '#0f1614' : '#f6f0e4';
+    App.restPictures(); chrome();
   }
+  // The phone's own top bar takes the colour of what is under it.
+  const chrome = () => { const b = document.body; $('theme-color').content = b.classList.contains('over') ? b.dataset.ground : b.dataset.theme === 'night' ? '#141311' : '#f7f3ea'; };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', appearance);
 
   function shell() {
@@ -74,19 +76,41 @@
     }
     clearTimeout(slow);
     if (mine !== turn) return;
-    main.replaceChildren(view.node);
-    main.removeAttribute('aria-busy');
-    document.title = view.title + ', ' + t('appName');
-    track = view.track || null;
-    if (keep) scrollTo({top: y, behavior: 'instant'});
-    else { scrollTo({top: 0, behavior: 'instant'}); if (App.started) main.querySelector('h1')?.focus({preventScroll: true}); }
-    if (view.after) view.after();
-    App.started = true;
-    follow();
+    const show = () => {
+      if (mine !== turn) return;
+      main.replaceChildren(view.node);
+      main.removeAttribute('aria-busy');
+      document.title = view.title + ', ' + t('appName');
+      track = view.track || null; hero = main.querySelector('.hero');
+      if (keep) scrollTo({top: y, behavior: 'instant'});
+      else { scrollTo({top: 0, behavior: 'instant'}); if (App.started) main.querySelector('h1')?.focus({preventScroll: true}); }
+      if (view.after) view.after();
+      App.started = true;
+      follow(); App.restPictures();
+    };
+    // Between pages the painting carries over: a plan's card grows into the plan, one day melts into the next.
+    if (keep || !App.started || App.calm() || document.hidden || !document.startViewTransition) return show();
+    const old = hero?.getBoundingClientRect().bottom > 80 && !main.querySelector('[style*=view-transition-name]') ? hero.picture : null;
+    if (old) old.style.viewTransitionName = 'picture';
+    const from = lastPlan; lastPlan = location.hash.match(/^#\/plan\/(\w+)/)?.[1];
+    let fresh = null;
+    const move = document.startViewTransition(() => {
+      show();
+      fresh = hero?.picture || (from && main.querySelector('[data-plan="' + from + '"] .picture'));
+      if (fresh && !hero) fresh.scrollIntoView({block: 'center', behavior: 'instant'});
+      if (fresh) fresh.style.viewTransitionName = 'picture';
+    });
+    move.ready.catch(() => {});
+    move.finished.finally(() => { if (fresh) fresh.style.viewTransitionName = ''; });
+    await move.updateCallbackDone;
   };
+  let hero = null, lastPlan;
   // The sun in the small arch at the top follows how far you have read.
   const follow = () => {
-    document.body.classList.toggle('scrolled', scrollY > 8);
+    const b = document.body, over = Boolean(hero) && hero.querySelector('.hero-copy').getBoundingClientRect().top > 52;
+    b.classList.toggle('scrolled', scrollY > 8);
+    b.classList.toggle('atop', Boolean(hero?.classList.contains('tall')) && scrollY < 160); // the first screen is the picture; the toolbar comes with the words
+    if (b.classList.contains('over') !== over) { b.classList.toggle('over', over); chrome(); }
     let rise = 0;
     if (track) { const r = track.getBoundingClientRect(); rise = Math.max(0, Math.min(1, (innerHeight * 0.75 - r.top) / r.height)); }
     $('mark').style.setProperty('--rise', rise.toFixed(3));

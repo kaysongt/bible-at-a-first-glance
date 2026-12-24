@@ -85,11 +85,11 @@
       const next = i => {
         if (mine !== session) return;
         node?.classList.remove('spoken');
-        if (i >= nodes.length) { App.speaker.stop(); return; }
+        if (i >= nodes.length) { App.speaker.finished = true; App.speaker.stop(); App.speaker.finished = false; return; }
         node = nodes[i];
         node.classList.add('spoken');
         const box = node.getBoundingClientRect();
-        if (box.top < 90 || box.bottom > innerHeight - 190) App.scrollTo(node);
+        if (!node.closest('dialog') && (box.top < 90 || box.bottom > innerHeight - 190)) App.scrollTo(node);
         const u = new SpeechSynthesisUtterance(node.dataset.say || node.textContent);
         u.lang = voice.lang; u.voice = voice; u.rate = App.store.pref('rate', 1);
         u.onend = () => next(i + 1);

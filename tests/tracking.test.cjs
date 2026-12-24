@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const dist = path.resolve(__dirname, '../dist');
-for (const f of ['core', 'store', 'plans', 'bible']) (0, eval)(fs.readFileSync(path.join(dist, 'js', f + '.js'), 'utf8'));
+for (const f of ['core', 'store', 'plans', 'places', 'bible']) (0, eval)(fs.readFileSync(path.join(dist, 'js', f + '.js'), 'utf8'));
 const D = App.dates;
 const memory = () => { const m = {}; return {getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; }}; };
 let clock = 1000;
@@ -136,4 +136,14 @@ test('every reference in the devotionals opens a real verse', () => {
   }
   assert(links > 8000, String(links));
   assert.deepEqual(missing.slice(0, 20), [], missing.length + ' problems');
+});
+
+test('every day and plan has a place, and finished days are kept', () => {
+  for (const aud of ['adults', 'teens', 'kids']) {
+    const days = Array.from({length: 365}, (_, i) => App.placeFor(i, aud));
+    assert(days.every(p => p && Boolean(p.kids) === (aud === 'kids')), aud);
+    assert.equal(new Set(days).size, App.placeSet(aud).length, aud + ' sees them all');
+  }
+  for (const p of App.PLANS) assert(App.place(p.art), p.id);
+  for (const p of App.PLACES) { assert.equal(p.name.length, 4, p.id); assert.equal(p.line.length, 4, p.id); assert(p.name.every(Boolean) && p.line.every(Boolean), p.id); }
 });

@@ -1,6 +1,6 @@
 Fonts bundled with Bible at a Glance. Each is licensed under the SIL Open Font License 1.1 (full text below).
 
-- fraunces-opsz.woff2, fraunces-opsz-italic.woff2: Fraunces (opsz + wght axes, Latin subset, via Fontsource 5.3.0). Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces).
+- newsreader-opsz.woff2, newsreader-opsz-italic.woff2: Newsreader (opsz + wght axes, Latin subset, via Fontsource 5.3.1). Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader).
 - manrope-wght.woff2: Manrope (wght axis, Latin subset, via Fontsource). Copyright 2019 The Manrope Project Authors (https://github.com/sharanda/manrope).
 - quicksand-700.woff2: Quicksand Bold (Latin subset, via Fontsource). Copyright 2011 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily).
 

@@ -29,6 +29,8 @@ async function open(hash = '#/today', {prefs = {}, rec = {}, welcomed = true, ti
   return page;
 }
 const done = async page => { assert.deepEqual(page.errors, []); await page.context().close(); };
+// The toolbar arrives once the reader scrolls past the picture.
+const toolbar = page => page.evaluate(() => scrollTo({top: 400, behavior: 'instant'}));
 const heading = page => page.locator('main h1').first().innerText();
 const records = page => page.evaluate(() => App.store.export().records);
 
@@ -77,7 +79,7 @@ test('browser', all, async t => {
     job('mark as read, streak, undo, calendar', async () => {
       const page = await open('#/today', {time: '2026-06-10T09:00:00-04:00', rec: {'dev:adults:2026:158': {on: '2026-06-08'}, 'dev:adults:2026:159': {on: '2026-06-09'}}});
       const button = page.locator('.dock-done');
-      await button.click();
+      await toolbar(page); await button.click();
       assert.equal(await button.getAttribute('aria-pressed'), 'true');
       assert.match(await page.locator('.finish').innerText(), /3 days in a row/);
       assert.equal(await page.locator('.week-day.done').count(), 3);
@@ -92,7 +94,7 @@ test('browser', all, async t => {
       const page = await open('#/plan/peace', {time: '2026-06-10T09:00:00-04:00'});
       await page.getByRole('button', {name: 'Start this plan'}).click();
       await page.getByRole('link', {name: 'Read day 1'}).click();
-      await page.locator('.dock-done').click();
+      await toolbar(page); await page.locator('.dock-done').click();
       await page.getByRole('link', {name: 'Back to the plan'}).click();
       await page.getByText('You are on track').waitFor();
       await page.clock.fastForward(3 * 864e5);
@@ -121,7 +123,7 @@ test('browser', all, async t => {
       const n = await page.evaluate(() => App.plan('bibleyear').days[0].length);
       for (let i = 0; i < n; i++) {
         await page.waitForFunction(i => location.hash.endsWith('/1/' + (i + 1)) && document.querySelector('.dock-done')?.getAttribute('aria-pressed') === 'false', i);
-        await page.locator('.dock-done').click();
+        await toolbar(page); await page.locator('.dock-done').click();
         await page.locator('.finish a.button').click();
       }
       await page.getByText('1 of 365 days done').waitFor();
@@ -155,9 +157,48 @@ test('browser', all, async t => {
     }),
     job('sharing makes a picture', async () => {
       const page = await open('#/day/2026-12-23');
-      const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', {name: 'Share as a picture'}).click()]);
+      await page.getByRole('button', {name: 'Share as a picture'}).click();
+      const box = page.locator('dialog[open]');
+      await box.getByRole('radio', {name: 'Story'}).check();
+      await box.locator('.thumbs input').nth(2).check({force: true});
+      await page.waitForFunction(() => document.querySelector('.share-preview').height === 1920);
+      const [file] = await Promise.all([page.waitForEvent('download'), box.getByRole('button', {name: 'Save picture'}).click()]);
       if (process.env.SHARE_OUT) await file.saveAs(process.env.SHARE_OUT);
       assert(fs.statSync(await file.path()).size > 30000);
+      await done(page);
+    }),
+    job('reading one card at a time', async () => {
+      const page = await open('#/day/2026-12-23');
+      await page.getByRole('button', {name: 'Start reading'}).click();
+      const box = page.locator('dialog.guide'), text = await page.evaluate(() => [...document.querySelectorAll('.reading .say')].map(x => x.textContent.trim())), seen = [];
+      for (let i = 0; i < 30 && await box.getByRole('button', {name: 'Next'}).isVisible(); i++) {
+        seen.push(...await box.locator('.step:not(.gone) .say').allTextContents());
+        assert(await box.locator('.step:not(.gone)').evaluate(s => s.scrollWidth <= s.clientWidth + 1));
+        await box.getByRole('button', {name: 'Next'}).click();
+      }
+      assert(seen.length > 6); assert.deepEqual(seen.filter(x => !text.includes(x.trim())), []);
+      await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowRight');
+      await box.getByRole('button', {name: 'Mark as read'}).click();
+      await box.getByText('The sun is up').waitFor();
+      assert(Object.keys(await records(page)).some(k => k.startsWith('dev:')));
+      await box.locator('.step').getByRole('button', {name: 'Close'}).click();
+      assert.equal(await page.locator('dialog[open]').count(), 0);
+      await page.getByRole('button', {name: 'Read it again'}).waitFor();
+      await page.goto(BASE + '#/you');
+      await page.locator('button.place').first().click();
+      await page.locator('dialog[open] .place-line').waitFor();
+      await done(page);
+    }),
+    job('pictures move, and stand still when asked', async () => {
+      const page = await open('#/day/2026-05-04', {reducedMotion: 'no-preference'});
+      await page.locator('.hero canvas.on').waitFor({state: 'attached'});
+      await page.goto(BASE + '#/plans'); await page.locator('.feature').waitFor();
+      await page.locator('.cards .plan-card').first().click();
+      await page.locator('.hero h1').waitFor();
+      await page.goBack(); await page.locator('.feature').waitFor();
+      await page.waitForFunction(() => document.querySelectorAll('canvas').length === 1); // pages that are gone leave nothing running
+      await page.evaluate(() => { App.store.setPref('motion', 'calm'); });
+      await page.waitForFunction(() => !document.querySelector('canvas'));
       await done(page);
     }),
     job('narrated passage plays and lights the verse', async () => {
@@ -175,7 +216,7 @@ test('browser', all, async t => {
       await page.goto(BASE + '#/today'); await page.locator('.week').waitFor(); await page.waitForTimeout(500);
       await page.context().setOffline(true);
       await page.reload(); await page.locator('.week').waitFor();
-      await page.locator('.dock-done').click();
+      await toolbar(page); await page.locator('.dock-done').click();
       await page.goto(BASE + '#/bible/JHN/3'); await page.locator('.scripture').waitFor();
       await page.goto(BASE + '#/bible/ROM/1'); await page.getByRole('button', {name: 'Try again'}).waitFor();
       await page.context().setOffline(false);

@@ -49,14 +49,14 @@
     App.sheet(ref, [el('blockquote.sheet-verse', {lang: version}, text), colours,
       el('div.actions', null, save,
         el('button.button.quiet', {type: 'button', onclick: async () => { try { await navigator.clipboard.writeText('“' + text + '” ' + ref + ' (' + App.VERSIONS[version] + ')'); App.closeSheet(); App.say(t('copied')); } catch { /* the text stays selectable */ } }}, glyph('copy'), t('copy')),
-        el('button.button.quiet', {type: 'button', onclick: () => App.shareVerse(text, ref + ', ' + App.VERSIONS[version], 'sky')}, glyph('share'), t('share')),
+        el('button.button.quiet', {type: 'button', onclick: () => App.shareVerse(text, ref + ', ' + App.VERSIONS[version], App.placeOfBook(code))}, glyph('share'), t('share')),
         el('button.button.quiet', {type: 'button', onclick: () => { App.closeSheet(); view.listenFrom(n); }}, glyph('listen'), t('listenHere'))), note], {onclose: () => note.querySelector('textarea')?.onchange()});
   }
 
   App.views.bible = async ({code, chapter, verse, range, ctx}) => {
     const version = App.version(), blocks = await App.chapter(code, chapter, version), map = App.verseMap(blocks), last = Math.max(...map.keys());
     const shown = n => !range || (n >= range[0] && n <= range[1]);
-    const text = el('div.scripture', {lang: version});
+    const text = el('div.scripture', {lang: version}), place = App.placeOfBook(code);
     let current = 0;
     for (const b of blocks) {
       if (b[0] === 'h') { if (!range || (current + 1 >= range[0] && current < range[1])) text.append(el('p.heading', null, b[1])); continue; }
@@ -89,13 +89,13 @@
     const after = () => ctx ? el('a.button.primary', {href: '#/plan/' + ctx.plan.id + (more ? '/' + ctx.day + '/' + (ctx.item + 2) : '')}, more ? t('next') : t('backToPlan')) : '';
     const prev = step(code, chapter, -1), next = step(code, chapter, 1), name = App.refName(code, chapter, App.lang, range);
     const narration = !ctx && App.lang === 'en' && PASSAGES.find(p => p.source.includes({PSA: 'PSA', GEN: 'GEN', JHN: 'JHN'}[code] + String(chapter).padStart(code === 'PSA' ? 3 : 2, '0')));
-    const node = el('div.view.column.bible-view', null, ctx && el('a.back', {href: '#/plan/' + ctx.plan.id}, glyph('left'), ctx.plan.title[App.langIndex()] + ', ' + t('dayN', {n: ctx.day}).toLowerCase()),
-      el('header.bible-head', null, el('h1', {tabIndex: -1}, ctx ? name : el('button.book-button', {type: 'button', aria: {haspopup: 'dialog'}, onclick: () => App.pickBook(code)}, name, glyph('down'))), el('p', null, App.VERSIONS[version])),
+    const node = el('div.view', null, App.hero({place, rise: 1, size: 'short', copy: [ctx && el('a.chip', {href: '#/plan/' + ctx.plan.id}, glyph('left'), ctx.plan.title[App.langIndex()] + ', ' + t('dayN', {n: ctx.day}).toLowerCase()),
+      el('h1', {tabIndex: -1}, ctx ? name : el('button.book-button', {type: 'button', aria: {haspopup: 'dialog'}, onclick: () => App.pickBook(code)}, name, glyph('down'))), el('p', null, App.VERSIONS[version])]}), el('div.column.bible-view', null,
       narration && el('a.due-row', {href: '#/listen/' + narration.id}, App.arch(0.6), el('span', null, el('strong', null, narration.title), el('small', null, t('narrated') + ', ' + narration.reference)), glyph('play')),
       text, el('p.hint.tip', null, t('verseTip')),
-      App.finishPanel({keys, prompt: t(range ? 'finishOther' : 'chapterDone'), palette: ctx ? ctx.plan.art : 'sky', after}),
+      App.finishPanel({keys, prompt: t(range ? 'finishOther' : 'chapterDone'), place, after}),
       !ctx && el('nav.pager', {aria: {label: t('chooseBook')}}, prev && el('a.previous', {href: '#/bible/' + prev.join('/')}, el('small', null, glyph('left'), t('prevChapter')), el('strong', null, App.refName(...prev, App.lang))), next && el('a.next', {href: '#/bible/' + next.join('/')}, el('small', null, t('nextChapter'), glyph('right')), el('strong', null, App.refName(...next, App.lang)))),
-      !ctx && el('section', null, el('h2', null, t('narrated')), el('p.hint', null, t('narratedLead')), PASSAGES.map(p => el('a.due-row', {href: '#/listen/' + p.id}, App.arch(0.6), el('span', null, el('strong', null, p.title), el('small', null, p.reference)), glyph('play')))),
+      !ctx && el('section', null, el('h2', null, t('narrated')), el('p.hint', null, t('narratedLead')), PASSAGES.map(p => el('a.due-row', {href: '#/listen/' + p.id}, App.arch(0.6), el('span', null, el('strong', null, p.title), el('small', null, p.reference)), glyph('play'))))),
       App.dock(listen, ctx ? '' : App.dockButton('left', t('previous'), {disabled: !prev, onclick: () => { location.hash = '#/bible/' + prev.join('/'); }}), ctx ? '' : App.dockButton('right', t('next'), {disabled: !next, onclick: () => { location.hash = '#/bible/' + next.join('/'); }}), App.doneButton(keys)));
     return {node, title: name, track: text, after: verse && (() => {
       const target = text.querySelector('.verse[data-v="' + Math.min(verse, last) + '"]');
@@ -122,7 +122,7 @@
     audio.onloadedmetadata = () => { if (positions[passage.id] < passage.duration - 1) audio.currentTime = positions[passage.id]; paint(); };
     audio.ontimeupdate = audio.onplay = audio.onpause = audio.onended = paint; audio.onerror = () => App.say(t('audioFailed'));
     App.leaving(() => { App.device({heard: {...App.device().heard, [passage.id]: audio.currentTime}}); audio.pause(); audio.onerror = audio.ontimeupdate = audio.onplay = audio.onpause = audio.onended = audio.onloadedmetadata = null; audio.removeAttribute('src'); audio.load(); });
-    const node = el('div.view', null, el('header.horizon.photo', null, el('img', {src: App.media('media/' + passage.id + '.jpg'), alt: ''}), el('div.horizon-copy', null, el('a.chip', {href: '#/bible'}, glyph('left'), t('bible')), el('h1', {tabIndex: -1}, passage.title), el('p', null, passage.reference + ', World English Bible'))),
+    const node = el('div.view', null, App.hero({place: App.place({'psalm-23': 'pastures', 'genesis-1': 'beginning', 'john-1': 'galilee'}[passage.id]), size: 'mid', copy: [el('a.chip', {href: '#/bible'}, glyph('left'), t('bible')), el('h1', {tabIndex: -1}, passage.title), el('p', null, passage.reference + ', World English Bible')]}),
       el('div.column', {lang: 'en'}, el('div.narrated', null, rows)), el('div.dock.player', null, button, bar, time));
     paint();
     return {node, title: passage.title};

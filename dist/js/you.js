@@ -16,16 +16,29 @@
     const plans = App.PLANS.map(p => [p, s.progress(p)]).filter(([, x]) => x);
     const share = chapters / 1189;
     const name = App.account.user?.name || s.pref('name', '');
-    const node = el('div.view.column', null, el('header.page-head', null, el('h1', {tabIndex: -1}, name ? t('welcomeBack', {name}) : t('yourReading'))), hero,
+    const node = el('div.view', null, App.hero({place: App.placeFor(D.reading(today), s.pref('aud', 'adults')), rise: k.today ? 1 : 0.5, size: 'short', copy: [el('h1', {tabIndex: -1}, name ? t('welcomeBack', {name}) : t('yourReading'))]}), el('div.column', null, hero,
       el('dl.stats', null, stat(k.longest, t('longest')), stat(k.total, t('totalDays')), stat(chapters, t('chaptersCount'))),
       el('section', null, el('h2', null, t('yearTitle')), el('div.year', {role: 'img', aria: {label: summary}}, months), el('p.hint', null, summary)),
       plans.length > 0 && el('section', null, el('h2', null, t('myPlans')), plans.map(([p, x]) => el('a.due-row', {href: '#/plan/' + p.id}, App.arch(x.share), el('span', null, el('strong', null, p.title[App.langIndex()]), el('small', null, t('doneCount', {n: x.finished, total: x.total}))), glyph('right')))),
       el('section', null, el('h2', null, t('wholeBible')), el('div.meter', {role: 'progressbar', aria: {label: t('wholeBible'), valuemin: 0, valuemax: 1189, valuenow: chapters}}, el('span', {style: {width: 100 * share + '%'}})), el('p.hint', null, t('bibleShare', {n: chapters}))),
-      library(), account(), reminder(), comfort(), data());
+      places(), library(), account(), reminder(), comfort(), data()));
     let seen = [k.current, k.total, chapters, plans.length].join();
     App.live(() => { const x = s.streak(); const now = [x.current, x.total, Object.values(s.chaptersRead()).reduce((n, b) => n + b.size, 0), App.PLANS.filter(p => s.progress(p)).length].join(); if (now !== seen) { seen = now; App.go(true); } });
     return {node, title: t('you')};
   };
+
+  // Each daily reading has its own painting. Finishing the reading keeps the place here.
+  function places() {
+    const set = App.placeSet(App.store.pref('aud', 'adults')), seen = App.placesSeen(), n = set.filter(p => seen.has(p.id)).length, L = App.langIndex();
+    let all = false;
+    const box = el('section', {id: 'places'}), order = [...set].sort((a, b) => seen.has(b.id) - seen.has(a.id));
+    const paint = () => box.replaceChildren(el('h2', null, t('places')), el('p.hint', null, t(n ? 'placesCount' : 'placesNone', {n, total: set.length})),
+      el('ul.places', null, (all ? order : order.slice(0, 9)).map(p => el('li', null, seen.has(p.id) ? el('button.place', {type: 'button', aria: {haspopup: 'dialog'}, onclick: () => App.placeSheet(p)}, App.picture(p, {small: true, lazy: true}), el('span', null, p.name[L])) :
+        el('div.place.unseen', null, el('i', {style: {'--ph': p.hue}}, glyph('pin')), el('span', null, p.name[L]))))),
+      all ? '' : el('button.button.quiet.full', {type: 'button', onclick: () => { all = true; paint(); }}, t('seeAll', {n: set.length})));
+    paint();
+    return box;
+  }
 
   function library() {
     const box = el('section', {id: 'library'}); let all = false;
@@ -151,12 +164,12 @@
     return el('section', {id: 'data'}, el('h2', null, t('yourData')), el('div.stack', null, App.installPrompt && el('button.button.primary.full', {type: 'button', onclick: async () => { App.installPrompt.prompt(); App.installPrompt = null; }}, t('install')),
       'caches' in window && !globalThis.EMBEDDED_DATA && offline, el('button.button.quiet.full', {type: 'button', onclick: () => App.download(new Blob([JSON.stringify(App.store.export(), null, 1)], {type: 'application/json'}), 'my-reading.json')}, glyph('download'), t('exportData')),
       App.account.user && el('button.text-button.warn', {type: 'button', onclick: remove}, t('deleteAccount'))),
-      el('details', null, el('summary', null, t('privacy')), el('p', null, t('privacyText'))), el('details', null, el('summary', null, t('about')), el('p', null, t('aboutBook')), el('p', null, t('aboutBible'))));
+      el('details', null, el('summary', null, t('privacy')), el('p', null, t('privacyText'))), el('details', null, el('summary', null, t('about')), el('p', null, t('aboutBook')), el('p', null, t('aboutBible')), el('p', null, t('aboutPictures'))));
   }
   App.welcome = () => {
     const seen = () => App.store.setPref('welcomed', true);
-    App.sheet(t('welcome'), [App.scene(App.palette(), {rise: 0.6}), el('p', null, t('welcomeLead')), languageField('welcome-language'), el('p.label', null, t('edition')), App.audPicker(App.store.pref('aud', 'adults'), a => { App.store.setPref('aud', a); App.go(true); }),
-      el('button.button.primary.full', {type: 'button', onclick: App.closeSheet}, t('begin'))], {onclose: () => { if (!App.switching) seen(); }});
+    App.sheet(t('welcome'), [App.picture(App.placeFor(D.reading(D.today()), App.store.pref('aud', 'adults')), {live: true, sizes: '34rem'}), el('p', null, t('welcomeLead')), languageField('welcome-language'), el('p.label', null, t('edition')), App.audPicker(App.store.pref('aud', 'adults'), a => { App.store.setPref('aud', a); App.go(true); }),
+      el('button.button.primary.full', {type: 'button', onclick: App.closeSheet}, t('begin'))], {onclose: () => { App.restPictures(); if (!App.switching) seen(); }});
     App.$('sheet').classList.add('welcome');
   };
 })();

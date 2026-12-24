@@ -4,17 +4,27 @@
   const L = () => App.langIndex();
   const status = x => x.complete ? t('planDone') : x.state === 'paused' ? t('paused') : x.due < 1 ? t('startsOn', {date: App.formatDate(x.start)}) :
     x.behind === 1 ? t('behindOne') : x.behind ? t('behindBy', {n: x.behind}) : x.finished > x.due ? t('aheadBy') : t('onTrack');
+  const morph = event => { event.currentTarget.querySelector('.picture').style.viewTransitionName = 'picture'; };
   const card = p => {
     const x = App.store.progress(p);
-    return el('a.plan-card', {href: '#/plan/' + p.id}, App.scene(p.art, {rise: x ? Math.max(0.15, x.share) : 0.8, still: true}), el('span.plan-copy', null, el('strong', null, p.title[L()]),
-      el('span', null, x ? t('doneCount', {n: x.finished, total: x.total}) : p.blurb[L()]), el('small', null, x ? status(x) : t('days', {n: p.days.length}))));
+    return el('a.plan-card', {href: '#/plan/' + p.id, data: {plan: p.id}, onclick: morph}, App.picture(App.place(p.art), {small: true, lazy: true}), el('span.plan-copy', null, el('strong', null, p.title[L()]),
+      x ? el('span.plan-bar', {aria: {hidden: 'true'}}, el('i', {style: {width: 100 * x.share + '%'}})) : '', el('small', null, x ? t('doneCount', {n: x.finished, total: x.total}) + '. ' + status(x) : t('days', {n: p.days.length}))));
   };
   App.views.plans = () => {
-    const mine = App.PLANS.filter(p => App.store.progress(p)).sort((a, b) => App.store.progress(a).complete - App.store.progress(b).complete);
-    const node = el('div.view.column', null, el('header.page-head', null, el('h1', {tabIndex: -1}, t('plans')), el('p', null, t('plansLead'))),
-      mine.length > 0 && el('section', null, el('h2', null, t('myPlans')), el('div.cards.mine', null, mine.map(card))),
+    const progress = p => App.store.progress(p);
+    const mine = App.PLANS.filter(progress).sort((a, b) => progress(a).complete - progress(b).complete);
+    // First comes the plan you are in. Without one, a week-long plan is suggested, a different one each week.
+    const current = mine.find(p => progress(p).state === 'on' && !progress(p).complete), short = App.PLANS.filter(p => p.group === 'short' && !mine.includes(p));
+    const lead = current || short[Math.floor(D.utc(D.today()) / 6048e5) % short.length] || App.PLANS.find(p => !mine.includes(p)) || mine[0], x = progress(lead), place = App.place(lead.art);
+    App.tint(place);
+    const picture = App.picture(place, {rise: x ? 0.5 + 0.5 * x.share : 1, live: true, sizes: '66rem'});
+    const feature = el('a.feature', {href: '#/plan/' + lead.id, data: {plan: lead.id}, onclick: morph, style: {'--ground': place.tones[1]}}, picture, el('span.feature-copy', null,
+      el('small', null, x ? status(x) : t('suggested')), el('strong', null, lead.title[L()]), el('span', null, x ? t('doneCount', {n: x.finished, total: x.total}) : lead.blurb[L()]), x ? el('span.plan-bar', {aria: {hidden: 'true'}}, el('i', {style: {width: 100 * x.share + '%'}})) : ''));
+    const rest = mine.filter(p => p !== lead);
+    const node = el('div.view.column.wide-page', null, el('header.page-head', null, el('h1', {tabIndex: -1}, t('plans')), el('p', null, t('plansLead'))), feature,
+      rest.length > 0 && el('section', null, el('h2', null, t('myPlans')), el('div.cards.mine', null, rest.map(card))),
       [['short', 'groupShort'], ['bible', 'groupBible'], ['theme', 'groupTheme']].map(([g, label]) => {
-        const list = App.PLANS.filter(p => p.group === g && !mine.includes(p));
+        const list = App.PLANS.filter(p => p.group === g && p !== lead && !mine.includes(p));
         return list.length > 0 && el('section', null, el('h2', null, t(label)), el('div.cards', null, list.map(card)));
       }));
     return {node, title: t('plans')};
@@ -26,12 +36,14 @@
     const aud = App.store.enrolment(plan.id)?.aud || App.store.pref('aud', 'adults');
     const book = plan.kind === 'dev' ? await App.edition(aud) : null;
     if (book) document.body.dataset.aud = aud;
-    const scene = App.scene(plan.art, {rise: 0.7});
+    const light = x => x ? 0.5 + 0.5 * x.share : 1;
+    const hero = App.hero({place: App.place(plan.art), rise: light(App.store.progress(plan)), copy: [el('a.chip', {href: '#/plans'}, glyph('left'), t('plans')),
+      el('h1', {tabIndex: -1}, plan.title[L()]), el('p', null, plan.blurb[L()] + ' ' + t('days', {n: plan.days.length}) + '.')]});
     const side = el('section.plan-status', {aria: {live: 'polite'}}), list = el('ol.plan-days');
     let expanded = plan.days.length <= 31;
     const paint = () => {
       const x = App.store.progress(plan);
-      scene.style.setProperty('--rise', x ? 0.15 + 0.85 * x.share : 0.7);
+      hero.picture.rise(light(x));
       if (!x) {
         const date = el('input', {type: 'date', id: 'start-date', value: today, min: today});
         side.replaceChildren(
@@ -70,8 +82,7 @@
     };
     const more = el('button.button.quiet.full', {type: 'button', onclick: () => { expanded = true; paint(); }}, t('showAll', {n: plan.days.length}));
     paint(); App.live(paint);
-    const node = el('div.view', null, el('header.horizon', {style: {'--ground': App.PALETTES[plan.art][6]}}, scene, el('div.horizon-copy', null, el('a.chip', {href: '#/plans'}, glyph('left'), t('plans')),
-      el('h1', {tabIndex: -1}, plan.title[L()]), el('p', null, plan.blurb[L()] + ' ' + t('days', {n: plan.days.length}) + '.'))),
+    const node = el('div.view', null, hero,
       el('div.column', null, side, el('section', null, el('h2', null, t('schedule')), list, more)));
     return {node, title: plan.title[L()]};
   };
@@ -88,8 +99,8 @@
       }));
     };
     paint(); App.live(paint);
-    const node = el('div.view', null, el('header.horizon', {style: {'--ground': App.PALETTES[plan.art][6]}}, App.scene(plan.art, {rise: 0.5}), el('div.horizon-copy', null, el('a.chip', {href: '#/plan/' + plan.id}, glyph('left'), plan.title[L()]),
-      el('h1', {tabIndex: -1}, t('dayN', {n: day})), en && en.state === 'on' && el('p', null, App.capital(App.formatDate(D.add(en.start, day - 1), {weekday: 'long', day: 'numeric', month: 'long'}))))), el('div.column', null, list));
+    const node = el('div.view', null, App.hero({place: App.place(plan.art), rise: 0.6, size: 'mid', copy: [el('a.chip', {href: '#/plan/' + plan.id}, glyph('left'), plan.title[L()]),
+      el('h1', {tabIndex: -1}, t('dayN', {n: day})), en && en.state === 'on' && el('p', null, App.capital(App.formatDate(D.add(en.start, day - 1), {weekday: 'long', day: 'numeric', month: 'long'})))]}), el('div.column', null, list));
     return {node, title: t('dayN', {n: day})};
   };
   App.views.planItem = ({plan, day, item}) => {

@@ -4,10 +4,10 @@
 
 Dr. Kay Ijisesan’s *365 Days of Upgrade* for Adults, Teens and Kids, with reading plans, the whole Bible and daily tracking, in English, Spanish, Portuguese and French.
 
-- **Today** opens on today’s reading. Press *Mark as read* and the sun comes up.
+- **Today** opens on today’s reading, over a painting of a place in the Bible. *Start reading* shows it one card at a time. Mark it as read and light fills the picture.
 - **Plans** has 24 plans. Start one, pause it, move it to today, or leave it.
 - **Bible** has 66 books in each language, with highlights, notes, saved verses, listening and pictures to share.
-- **You** shows streaks, the year, saved verses, account, daily reminder and reading comfort.
+- **You** shows streaks, the year, the places you have seen, saved verses, account, daily reminder and reading comfort.
 
 Everything works without an account and is kept on the device. Accounts and reminders need the small server described below. Without it the app hides them and still offers a calendar reminder.
 
@@ -46,6 +46,7 @@ If the address changes, update `og:url` and `og:image` in `dist/index.html`. If 
 - Readings: `dist/data/{language}-{edition}.json`, 365 entries in calendar order.
 - Interface words: `dist/js/i18n.js`, always in all four languages.
 - Plans: `dist/js/plans.js`.
+- Paintings: `dist/js/places.js` lists the 45 places, each with its name, verse, colours and light source. `dist/media/places` has three files for each: the painting, a small copy, and a map (`-m`) in four quarters: nearness, sky, water and plants. `dist/js/scene.js` uses the map to make the picture move. Give a changed painting a new name, because browsers keep the old one.
 - After any change to the app’s own files, run `node tools/stamp.cjs` so installed copies update.
 - `npm run check` verifies content and assets. `npm test` covers tracking, wording and the server. `npm run test:browser` drives the app in a browser while `npm run dev` is running.
 - `python tools/teens_pdf.py` rebuilds the Portuguese Teens PDF (needs `reportlab`).
@@ -67,4 +68,5 @@ There is no email service, so a forgotten password is reset with the recovery co
 - Devotional content © 2026 Kay Ijisesan. The English editions quote the New King James Version.
 - The Portuguese Teens edition is an AI-assisted draft for editorial review, aimed at European Portuguese. It is not an official Portuguese NKJV edition.
 - Bible reader: World English Bible, Reina-Valera 1909 and J.N. Darby are in the public domain. Bíblia Livre is CC BY 3.0 BR and its credit in the app must stay.
+- The paintings were made with AI. They imagine the places, and the app says so.
 - Fonts: [OFL.txt](dist/fonts/OFL.txt) and [Atkinson-LICENSE.txt](dist/fonts/Atkinson-LICENSE.txt).

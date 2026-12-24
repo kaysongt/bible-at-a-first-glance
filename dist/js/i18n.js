@@ -233,8 +233,24 @@
       'Sans compte, ta lecture reste sur cet appareil. Avec un compte, le serveur garde ton prénom, ton e-mail, une forme chiffrée de ton mot de passe, ta progression, tes plans, versets gardés, surlignages, notes et réglages, pour les partager entre tes appareils. Le rappel garde aussi l’heure choisie, ton fuseau horaire et l’adresse fournie par ton navigateur pour les notifications. Aucune publicité, aucun pistage. Tu peux tout télécharger ou supprimer depuis cette page à tout moment.'],
 
     welcome: ['A few quiet minutes, every day', 'Unos minutos de calma, cada día', 'Uns minutos de calma, todos os dias', 'Quelques minutes de calme, chaque jour'],
-    welcomeLead: ['The sun rises as you read. Finish the reading and your day is marked.', 'El sol sale mientras lees. Termina la lectura y tu día queda marcado.', 'O sol nasce enquanto lês. Termina a leitura e o teu dia fica marcado.', 'Le soleil se lève pendant ta lecture. Termine-la et ta journée est marquée.'],
-    begin: ['Start reading', 'Empezar a leer', 'Começar a ler', 'Commencer à lire']
+    welcomeLead: ['Each day opens in a place from the Bible, and the light grows as you read.', 'Cada día se abre en un lugar de la Biblia, y la luz crece mientras lees.', 'Cada dia abre num lugar da Bíblia, e a luz cresce enquanto lês.', 'Chaque jour s’ouvre dans un lieu de la Bible, et la lumière grandit pendant ta lecture.'],
+    begin: ['Start reading', 'Empezar a leer', 'Começar a ler', 'Commencer à lire'],
+    readAgain: ['Read it again', 'Leer otra vez', 'Ler outra vez', 'Relire'],
+    back: ['Back', 'Atrás', 'Voltar', 'Retour'],
+    stepOf: ['Card {n} of {total}', 'Tarjeta {n} de {total}', 'Cartão {n} de {total}', 'Carte {n} sur {total}'],
+    furtherReading: ['Further reading', 'Para leer más', 'Para ler mais', 'Pour aller plus loin'],
+    suggested: ['A good place to start', 'Un buen punto de partida', 'Um bom ponto de partida', 'Un bon point de départ'],
+
+    aboutPicture: ['About this picture', 'Sobre esta imagen', 'Sobre esta imagem', 'À propos de cette image'],
+    aboutPictures: ['The pictures are paintings made with AI. They imagine places in the Bible and are not a record of how each one looked.', 'Las imágenes son pinturas hechas con IA. Imaginan lugares de la Biblia y no muestran con exactitud cómo eran.', 'As imagens são pinturas feitas com IA. Imaginam lugares da Bíblia e não mostram com exatidão como eram.', 'Les images sont des peintures créées par IA. Elles imaginent des lieux de la Bible et ne montrent pas exactement leur aspect.'],
+    places: ['Places you have seen', 'Lugares que has visto', 'Lugares que já viste', 'Les lieux que tu as vus'],
+    placesCount: ['{n} of {total} places. Each reading you finish shows you one.', '{n} de {total} lugares. Cada lectura terminada te muestra uno.', '{n} de {total} lugares. Cada leitura terminada mostra-te um.', '{n} lieux sur {total}. Chaque lecture terminée t’en montre un.'],
+    placesNone: ['Every reading has its own place in the Bible. Finish one and it is kept here.', 'Cada lectura tiene su propio lugar en la Biblia. Termina una y se guarda aquí.', 'Cada leitura tem o seu lugar na Bíblia. Termina uma e fica guardado aqui.', 'Chaque lecture a son lieu dans la Bible. Termine-en une et il est gardé ici.'],
+    choosePicture: ['Choose a picture', 'Elige una imagen', 'Escolher uma imagem', 'Choisir une image'],
+    shape: ['Shape', 'Formato', 'Formato', 'Format'],
+    post: ['Post', 'Publicación', 'Publicação', 'Publication'],
+    story: ['Story', 'Historia', 'História', 'Story'],
+    savePicture: ['Save picture', 'Guardar imagen', 'Guardar imagem', 'Enregistrer l’image']
   };
   App.LANGS = {en: 'English', es: 'Español', pt: 'Português', fr: 'Français'};
   const order = ['en', 'es', 'pt', 'fr'];

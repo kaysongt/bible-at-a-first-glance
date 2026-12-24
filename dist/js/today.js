@@ -2,31 +2,25 @@
 (() => {
   const {el, t, glyph, dates: D} = App;
   App.views = App.views || {};
-  App.palette = () => App.store.pref('aud', 'adults');
   App.edition = aud => App.load('data/' + App.lang + '-' + aud + '.json');
 
   // A short panel at the end of every reading. `keys` are the records it writes.
-  App.finishPanel = ({keys, prompt, palette, kids, after}) => {
-    const box = el('section.finish', {aria: {live: 'polite'}});
-    const paint = fresh => {
-      const done = keys.every(k => App.store.done(k));
-      const on = done && keys.map(k => App.store.get(k).on).sort().at(-1);
-      const s = App.store.streak();
+  App.finishPanel = ({keys, prompt, place, after}) => {
+    const isDone = () => keys.every(k => App.store.done(k));
+    const picture = App.picture(place, {rise: isDone() ? 1 : 0.4, live: true, sizes: '44rem'}), copy = el('div.finish-copy');
+    const box = el('section.finish', {aria: {live: 'polite'}, style: {'--ground': place.tones[1]}}, picture, copy);
+    const paint = () => {
+      const done = isDone(), on = done && keys.map(k => App.store.get(k).on).sort().at(-1), s = App.store.streak();
       box.classList.toggle('is-done', done);
-      box.classList.toggle('fresh', Boolean(fresh && done));
-      box.replaceChildren(App.scene(palette, {rise: done ? 1 : 0.5, kids}), el('div.finish-copy', null,
-        el('h2', null, done ? t('doneTitle') : prompt),
+      picture.rise(done ? 1 : 0.4);
+      copy.replaceChildren(el('h2', null, done ? t('doneTitle') : prompt),
         el('p', null, !done ? t('finishHint') : on === D.today() ? (s.current > 1 ? t('streakLine', {n: s.current}) : t('streakOne')) : t('readLater') + ': ' + App.formatDate(on)),
         el('div.row', null,
-          el('button.button' + (done ? '.quiet' : '.primary'), {type: 'button', aria: {pressed: String(done)}, onclick: () => App.toggleDone(keys)}, glyph('check'), done ? t('finished') : t('markRead')),
-          done && after ? after() : '')));
-      if (fresh && done && !App.calm()) { // start low, then rise
-        const scene = box.querySelector('.scene');
-        scene.style.setProperty('--rise', 0.5); void scene.getBoundingClientRect(); requestAnimationFrame(() => scene.style.setProperty('--rise', 1));
-      }
+          el('button.button' + (done ? '.glass' : '.light'), {type: 'button', aria: {pressed: String(done)}, onclick: () => App.toggleDone(keys)}, glyph('check'), done ? t('finished') : t('markRead')),
+          done && after ? after() : ''));
     };
     paint();
-    App.live(changed => { if (changed.some(k => keys.includes(k) || k === '*')) paint(true); });
+    App.live(changed => { if (changed.some(k => keys.includes(k) || k === '*')) paint(); });
     return box;
   };
   App.toggleDone = keys => {
@@ -71,7 +65,7 @@
   const roleIcons = {identity: 'heart', thought: 'spark', talk: 'chat', challenge: 'step', try: 'star', prayer: 'dove', confession: 'voice', further: 'bible'};
   // Some headings are stored as "Who i am in christ". The data stays untouched; only the display is tidied.
   const tidy = text => { const out = text.replace(/\b(christ|cristo)\b/g, App.capital); return App.lang === 'en' ? out.replace(/(^|\s)i(?=\s)/g, '$1I') : out; };
-  function body(blocks, aud) {
+  function body(blocks, aud, share) {
     const out = [];
     const total = blocks.filter(b => b[0] === 'h').length;
     let part = el('section.reflection'), n = 0, first = true;
@@ -80,7 +74,7 @@
       if (kind === 'v') {
         const ref = blocks[i + 1]?.[0] === 'r' ? blocks[i + 1][1] : '';
         part.append(el('figure.key-verse', null, el('blockquote.say' + (/^[“"«]/.test(text) ? '.quoted' : ''), null, text),
-          ref && el('figcaption', null, el('cite.say', null, App.linkRefs(ref)), el('button.text-button', {type: 'button', onclick: () => App.shareVerse(text, ref.replace(/\s*[(·]\s*NKJV\)?/i, ' NKJV'), aud)}, glyph('share'), t('shareImage')))));
+          ref && el('figcaption', null, el('cite.say', null, App.linkRefs(ref)), el('button.text-button', {type: 'button', onclick: () => share(text, ref)}, glyph('share'), t('shareImage')))));
       } else if (kind === 'h') {
         const role = roles[aud][n++] || 'thought';
         part = el('section.part', {data: {role: n === total ? 'further' : role}}, el('h2.say', null, el('span.part-icon', {html: App.icon(roleIcons[n === total ? 'further' : role]), aria: {hidden: 'true'}}), tidy(text)));
@@ -136,21 +130,28 @@
     const today = D.today(), en = ctx && App.store.enrolment(ctx.plan.id);
     const aud = en?.aud || App.store.pref('aud', 'adults');
     const index = ctx ? ctx.plan.days[ctx.day - 1][ctx.item] - 1 : D.reading(iso);
+    const place = ctx ? App.place(ctx.plan.art) : App.placeFor(index, aud);
+    App.loadPicture(place, globalThis.EMBEDDED_MEDIA ? '' : innerWidth < 500 && devicePixelRatio < 2 ? '-s' : '').catch(() => {}); // start on the picture while the words arrive
     const book = await App.edition(aud), [title, blocks] = book[index];
     const run = en && en.state !== 'left' ? en.run : null;
     const keys = [ctx && run ? App.store.planKey(ctx.plan.id, run, ctx.day, ctx.item) : App.store.devKey(aud, iso || D.ofReading(index, today.slice(0, 4)))];
-    const ptTeens = App.lang === 'pt' && aud === 'teens', kids = aud === 'kids', palette = ctx ? ctx.plan.art : aud;
+    const ptTeens = App.lang === 'pt' && aud === 'teens', L = App.langIndex();
     document.body.dataset.aud = aud;
-
-    const scene = App.scene(palette, {rise: App.store.done(keys[0]) ? 1 : 0.5, kids});
-    App.live(() => scene.style.setProperty('--rise', App.store.done(keys[0]) ? 1 : 0.5));
-    const hero = el('header.horizon', {style: {'--ground': App.PALETTES[palette][6]}}, scene, el('div.horizon-copy', null,
-      ctx ? el('a.chip', {href: '#/plan/' + ctx.plan.id}, glyph('left'), ctx.plan.title[App.langIndex()]) :
+    const isDone = () => keys.every(k => App.store.done(k)), rise = () => isDone() ? 1 : 0.5;
+    const verse = blocks.find(b => b[0] === 'v')[1], source = blocks.find(b => b[0] === 'r')?.[1] || '';
+    const share = (text = verse, ref = source) => App.shareVerse(text, ref.replace(/\s*[(·]\s*NKJV\)?/i, ' NKJV'), place);
+    const begin = el('button.button.light', {type: 'button', aria: {haspopup: 'dialog'}, onclick: () => App.openGuide({title, ...App.guideSteps(blocks, roles[aud], aud === 'kids' ? 32 : 46), place, keys, icons: roleIcons, tidy, share,
+      after: ctx && (() => { location.hash = '#/plan/' + ctx.plan.id; })})});
+    const paintBegin = () => begin.replaceChildren(glyph(isDone() ? 'check' : 'play'), t(isDone() ? 'readAgain' : 'begin'));
+    paintBegin();
+    const hero = App.hero({place, rise: rise(), extra: begin, copy: [
+      ctx ? el('a.chip', {href: '#/plan/' + ctx.plan.id}, glyph('left'), ctx.plan.title[L]) :
         el('button.chip', {type: 'button', aria: {haspopup: 'dialog', label: t('chooseDay') + ': ' + App.formatDate(iso)}, onclick: () => App.pickDate(iso, aud)}, glyph('calendar'), (iso === today ? t('today') + ', ' : '') + App.formatDate(iso)),
       el('h1.say', {tabIndex: -1}, title),
-      el('p', null, ctx ? t('dayOf', {n: ctx.day, total: ctx.plan.days.length}) : t('dayOf', {n: index + 1, total: 365}))));
+      el('p', null, ctx ? t('dayOf', {n: ctx.day, total: ctx.plan.days.length}) : t('dayOf', {n: index + 1, total: 365}))]});
+    App.live(() => { hero.picture.rise(rise()); paintBegin(); });
 
-    const article = el('article.reading', {lang: ptTeens ? 'pt-PT' : App.lang}, ptTeens && el('p.hint', null, t('draft')), body(blocks, aud));
+    const article = el('article.reading', {lang: ptTeens ? 'pt-PT' : App.lang}, ptTeens && el('p.hint', null, t('draft')), body(blocks, aud, share));
     const after = () => ctx ? el('a.button.primary', {href: '#/plan/' + ctx.plan.id}, t('backToPlan')) : '';
     const dueLinks = ctx || iso !== today ? '' : plansToday();
     const prev = iso && D.add(iso, -1), next = iso && D.add(iso, 1);
@@ -161,14 +162,14 @@
     const credits = el('footer.book', null, el('img', {src: App.media('media/upgrade-' + aud + '.jpg'), alt: '', width: 72, height: 108, loading: 'lazy'}), el('div', null, el('strong', null, t('bookName')), el('p', null, t('by')),
       el('a.text-button', pdf ? {href: App.media('books/' + pdf), download: pdf} : {href: 'https://drive.google.com/file/d/' + drive[App.lang][aud] + '/view', target: '_blank', rel: 'noopener'}, glyph('download'), t(ptTeens ? 'ptPdf' : 'originalPdf')),
       App.lang === 'en' && el('p.hint', {lang: 'en'}, 'Scripture taken from the New King James Version®. Copyright © 1982 by Thomas Nelson. Used by permission. All rights reserved.')));
-    const verse = blocks.find(b => b[0] === 'v')[1], ref = (blocks.find(b => b[0] === 'r')?.[1] || '').replace(/\s*[(·]\s*NKJV\)?/i, ' NKJV');
     const node = el('div.view.reading-view', null, hero,
       el('div.column', null,
         !ctx && [week(iso, aud), App.audPicker(aud, a => { App.store.setPref('aud', a); App.go(); })],
         dueLinks, article, App.noteField('dev.' + aud + '.' + (index + 1)),
-        App.finishPanel({keys, prompt: t(iso === today ? 'finishPrompt' : 'finishOther'), palette, kids, after}), pager, credits),
-      App.dock(App.listenButton(() => [...node.querySelectorAll('.say')]), App.saveButton('bm:dev.' + aud + '.' + (index + 1)), App.dockButton('share', t('share'), {onclick: () => App.shareVerse(verse, ref, aud)}), App.doneButton(keys)));
+        App.finishPanel({keys, prompt: t(iso === today ? 'finishPrompt' : 'finishOther'), place, after}), pager, credits),
+      App.dock(App.listenButton(() => [...node.querySelectorAll('.say')]), App.saveButton('bm:dev.' + aud + '.' + (index + 1)), App.dockButton('share', t('share'), {onclick: () => share()}), App.doneButton(keys)));
     if (iso && iso.endsWith('02-29')) App.say(t('leap'));
+    if (iso === today && !navigator.connection?.saveData) setTimeout(() => { App.loadPicture(App.placeFor(D.reading(next), aud)).catch(() => {}); }, 6000); // tomorrow's picture, ready and kept
     return {node, title, track: article};
   };
   function plansToday() {
