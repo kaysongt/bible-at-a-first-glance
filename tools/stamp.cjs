@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const dist = path.resolve(__dirname, '../dist');
-const files = ['index.html', 'style.css', 'manifest.webmanifest', ...['js', 'fonts', 'icons'].flatMap(d => fs.readdirSync(path.join(dist, d)).filter(f => !/\.txt$|^share/.test(f)).map(f => d + '/' + f))].sort();
+const files = ['index.html', 'style.css', 'manifest.webmanifest', ...['js', 'fonts', 'icons'].flatMap(d => fs.readdirSync(path.join(dist, d)).filter(f => !/\.txt$|^share\.jpg$/.test(f)).map(f => d + '/' + f))].sort();
 const sw = path.join(dist, 'sw.js');
 const before = fs.readFileSync(sw, 'utf8');
 const plain = before.replace(/^const VERSION = .*$/m, "const VERSION = '';").replace(/^const SHELL = .*$/m, 'const SHELL = [];');

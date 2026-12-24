@@ -1,84 +1,158 @@
 'use strict';
-// The horizon. One landscape, many palettes; --rise (0 to 1) lifts the sun and fades the night.
+// Pictures that move. App.picture() is a plain image first. When it is on screen, and the reader has not asked for calm,
+// a small WebGL layer fades in over it: near things shift more than far ones, clouds drift, water runs, leaves stir.
+// `rise` runs from 0 (before dawn) to 1 (read): from 0.5 upward, light spreads across the picture from its own light source.
 (() => {
-  // sky top, sky low, sun, far hill, middle hill, near hill, foreground
-  const palettes = App.PALETTES = {
-    adults: ['#9cc4b4', '#fbe9b7', '#fff6c9', '#8fb3a0', '#5e9180', '#2f6a5f', '#143d36'],
-    teens: ['#f0a98c', '#ffe3ae', '#fff0bf', '#dd8a63', '#b9584a', '#7d3a48', '#43223a'],
-    kids: ['#8fd3ee', '#fff3cf', '#ffe27a', '#8fd6bd', '#4fb39f', '#23828f', '#134e63'],
-    dawn: ['#e9b99a', '#fdebc0', '#fff4cc', '#d3a383', '#a06f62', '#6b4a55', '#352a3c'],
-    river: ['#9fc6d8', '#f1eccd', '#fff7d6', '#8db0b8', '#5a8794', '#2f5f73', '#173a4c'],
-    gold: ['#e6c98a', '#fdf1cc', '#fffbe3', '#cfa764', '#a57c3d', '#6f5227', '#3a2c17'],
-    rose: ['#e5a9ab', '#fce6d3', '#fff3df', '#cf8a90', '#a35d6c', '#703d52', '#3c2134'],
-    indigo: ['#8f9fd0', '#f3dfc8', '#fff2d3', '#8089b4', '#566093', '#37406f', '#1c2244'],
-    forest: ['#a9cfa6', '#f6efc3', '#fff9d3', '#85b083', '#55875c', '#306045', '#16382b'],
-    ember: ['#ee9f7a', '#ffe0a6', '#fff0bd', '#d47b52', '#ab4f3b', '#74302f', '#3b1820'],
-    sky: ['#8fc1e6', '#eef3df', '#fffad9', '#8db3c9', '#5b8bab', '#34648a', '#17375a'],
-    harvest: ['#efbd72', '#fff0c2', '#fff8d9', '#cf9448', '#a26730', '#6d4224', '#382213'],
-    plum: ['#c4a0cf', '#f8e2cf', '#fff1d9', '#a583b3', '#765688', '#4c3560', '#271b37'],
-    night: ['#6f86ad', '#eed9b6', '#fff3d1', '#6b7f9f', '#435a7c', '#27395a', '#111d36']
+  const {el} = App;
+  const file = (place, kind = '') => {
+    const small = 'media/places/' + place.id + '-s.webp';
+    return App.media(globalThis.EMBEDDED_MEDIA && !kind ? small : 'media/places/' + place.id + kind + '.webp');
   };
-  const hills = App.HILLS = [
-    'M0 150 46 122 70 132 104 110 158 140 206 114 232 126 262 106 330 142 390 112V250H0z',
-    'M0 160Q52 138 104 158T214 150T312 164T390 142V250H0z',
-    'M0 184Q70 158 142 182T280 176T390 172V250H0z',
-    'M0 214Q92 184 196 208T390 200V250H0z'
-  ];
-  let count = 0;
-  App.scene = (name, {rise = 0.75, still = false, kids = false} = {}) => {
-    const p = palettes[name] || palettes.adults, id = 'sky' + (++count);
-    const rainbow = kids ? '<g class="rainbow">' + ['#f0705c', '#f8a63a', '#f6d65c', '#53bd97', '#6d82d6'].map((c, i) => '<circle pathLength="100" cx="236" cy="190" r="' + (128 - i * 9) + '" stroke="' + c + '"/>').join('') + '</g>' : '';
-    return App.el('div.scene' + (still ? '.still' : ''), {aria: {hidden: 'true'}, style: {'--rise': rise}, html:
-      '<svg class="heaven" viewBox="0 0 390 240" preserveAspectRatio="none"><defs><linearGradient id="' + id + '" x2="0" y2="1"><stop stop-color="' + p[0] + '"/><stop offset=".78" stop-color="' + p[1] + '"/></linearGradient>' +
-      '<linearGradient id="' + id + 'n" x2="0" y2="1"><stop stop-color="' + p[6] + '"/><stop offset=".6" stop-color="' + p[5] + '"/><stop offset="1" stop-color="' + p[3] + '"/></linearGradient></defs>' +
-      '<rect width="390" height="240" fill="url(#' + id + ')"/><rect class="dusk" width="390" height="240" fill="url(#' + id + 'n)"/></svg>' +
-      '<svg class="lights" viewBox="0 0 390 240" preserveAspectRatio="xMidYMax">' +
-      '<g class="stars" fill="#fffbe8">' + [[38, 42, 1.3], [92, 24, 1], [146, 58, 1.4], [304, 30, 1.2], [352, 62, 1.5], [262, 70, 1], [60, 88, 1], [-46, 30, 1.3], [-104, 66, 1], [-150, 24, 1.4], [432, 26, 1], [486, 60, 1.4], [540, 34, 1.1]].map(([x, y, r]) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '"/>').join('') + '</g>' +
-      rainbow + '<g class="sun"><circle class="halo" cx="205" cy="74" r="58" fill="' + p[2] + '"/><circle cx="205" cy="74" r="31" fill="' + p[2] + '"/></g>' +
-      '<g class="birds" fill="none" stroke="' + p[6] + '" stroke-width="1.6" stroke-linecap="round"><path d="M96 66q6-5 9 1 4-6 10-2"/><path d="M126 50q5-4 7 1 3-5 8-2"/><path d="M82 86q4-3 6 1 3-4 7-2"/></g></svg>' +
-      '<svg class="land" viewBox="0 0 390 240" preserveAspectRatio="none">' + hills.map((d, i) => '<path d="' + d + '" fill="' + p[i + 3] + '"/>').join('') + '</svg>'});
-  };
-  const wrap = (c, text, width) => {
-    const lines = [''];
-    for (const word of text.split(' ')) {
-      const line = (lines.at(-1) + ' ' + word).trim();
-      if (c.measureText(line).width > width && lines.at(-1)) lines.push(word); else lines[lines.length - 1] = line;
+  App.pictureFile = file;
+  const loaded = new Map();
+  App.loadPicture = (place, kind = '') => {
+    const src = file(place, kind);
+    if (!loaded.has(src)) {
+      const img = new Image(); img.src = src;
+      const job = img.decode().then(() => img);
+      loaded.set(src, job); job.catch(() => loaded.delete(src));
     }
-    return lines;
+    return loaded.get(src);
   };
-  // Draws a verse on the horizon as a 1080 × 1350 picture.
-  App.verseImage = async (text, ref, name) => {
-    await Promise.all(['italic 500 60px Fraunces', '700 34px Manrope'].map(f => document.fonts.load(f, text + ref)));
-    const canvas = App.el('canvas', {width: 1080, height: 1350}), c = canvas.getContext('2d'), p = palettes[name] || palettes.adults;
-    const sky = c.createLinearGradient(0, 0, 0, 800);
-    sky.addColorStop(0, p[0]); sky.addColorStop(1, p[1]);
-    c.fillStyle = sky; c.fillRect(0, 0, 1080, 1350);
-    c.save(); c.scale(1080 / 390, 1080 / 390);
-    c.fillStyle = p[2]; c.globalAlpha = 0.4; c.beginPath(); c.arc(205, 74, 58, 0, 7); c.fill(); c.globalAlpha = 1; c.beginPath(); c.arc(205, 74, 31, 0, 7); c.fill();
-    hills.forEach((d, i) => { c.fillStyle = p[i + 3]; c.fill(new Path2D(d)); });
-    c.restore();
-    c.fillStyle = p[6]; c.fillRect(0, 660, 1080, 690);
-    let size = 66, lines;
-    do { size -= 2; c.font = `italic 500 ${size}px Fraunces`; lines = wrap(c, text, 900); } while (lines.length * size * 1.34 > 470 && size > 22);
-    c.fillStyle = '#fffaf0'; c.textBaseline = 'top';
-    let y = 700 + Math.max(0, (470 - lines.length * size * 1.34) / 2);
-    for (const line of lines) { c.fillText(line, 90, y); y += size * 1.34; }
-    c.font = '700 34px Manrope'; c.fillStyle = p[1]; c.fillText(ref, 90, 1212);
-    c.font = '500 26px Manrope'; c.fillStyle = 'rgba(255,250,240,.72)'; c.fillText(App.t('appName'), 90, 1268);
-    return new Promise(done => canvas.toBlob(done, 'image/png'));
+  // `live` pictures move; the rest are still. `sizes` tells the browser how wide the picture will be.
+  App.picture = (place, {rise = 1, live = false, small = false, sizes = '100vw', lazy = false} = {}) => {
+    const src = file(place, small ? '-s' : '');
+    const img = el('img', {alt: '', decoding: 'async', loading: lazy ? 'lazy' : 'eager', ...(small || globalThis.EMBEDDED_MEDIA ? {} : {srcset: file(place, '-s') + ' 720w, ' + src + ' 1600w', sizes})});
+    img.src = src;
+    const box = el('div.picture' + (live ? '.live' : ''), {aria: {hidden: 'true'}, style: {'--rise': rise, '--look': 100 * place.focus + '%', '--sky': place.tones[0], '--ground': place.tones[1], '--lx': 100 * place.light[0] + '%', '--ly': 100 * place.light[1] + '%'}}, img);
+    box.rise = value => { box.style.setProperty('--rise', value); if (box.motion) box.motion.rise = value; };
+    box.camera = {zoom: 1.04, x: 0};
+    if (live) { box.motion = {rise}; watch(box, place); }
+    return box;
   };
-  App.download = (blob, name) => {
-    const url = URL.createObjectURL(blob);
-    App.el('a', {href: url, download: name}).click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+  const VERTEX = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
+  const FRAGMENT = `precision highp float;
+uniform sampler2D tex,map;uniform vec2 scale,offset,par,lamp,flow;uniform float t,rise,zoom,kind,look,stars;varying vec2 v;
+vec4 parts(vec2 p){vec2 q=clamp(p,.005,.995)*.5;return vec4(texture2D(map,q).r,texture2D(map,q+vec2(.5,0.)).r,texture2D(map,q+vec2(0.,.5)).r,texture2D(map,q+.5).r);}
+float deep(vec2 p){return texture2D(map,clamp(p,.005,.995)*.5).r;}
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+void main(){
+  vec2 p=offset+v*scale,c=vec2(look,.45);p=(p-c)/zoom+c;
+  vec2 q=p;for(int i=0;i<4;i++)q=p+par*(deep(q)-.3);
+  p=q;vec4 m=parts(p);
+  float night=step(.5,kind)*step(kind,1.5),fire=step(1.5,kind);
+  vec2 s=vec2(noise(vec2(p.x*13.,p.y*70.-t*.8)+t*.2)-.5,(noise(vec2(p.x*22.+t*.3,p.y*50.-t*.6))-.5)*.4)*.0075*m.z*(.35+m.x);
+  s.x+=(sin(t*1.25+p.x*13.+noise(p*7.)*5.)+.5*sin(t*2.3+p.y*19.))*.0012*m.w*(.35+m.x);
+  float water=step(m.y,m.z),a=fract(t*mix(.035,.3,water)),b=fract(a+.5);
+  vec2 go=m.y*vec2(.02,.003)*(1.-.8*step(.5,kind))+m.z*flow;
+  vec3 col=mix(texture2D(tex,p+s-go*(a-.5)).rgb,texture2D(tex,p+s-go*(b-.5)).rgb,abs(a-.5)*2.);
+  float lum=dot(col,vec3(.3,.59,.11));
+  vec3 light=night>.5?vec3(.72,.84,1.):fire>.5?vec3(1.,.58,.24):vec3(1.,.83,.56);
+  col+=light*smoothstep(.7,.96,noise(vec2(p.x*80.,p.y*230.)+vec2(t*.5,-t*1.5)))*smoothstep(.3,.75,lum)*m.z*.3;
+  col*=1.+stars*m.y*smoothstep(.34,.7,lum)*(noise(p*vec2(150.,112.)+t*.9)-.5)*.9;
+  float r=length((p-lamp)*vec2(1.333,1.)),k=smoothstep(.5,1.,rise),edge=k*2.05-.4,lit=smoothstep(-.4,0.,edge-r);
+  vec3 before=col*mix(vec3(.52,.58,.72),vec3(.80,.85,.95),smoothstep(0.,.5,rise));
+  vec3 after=col*vec3(1.03,1.01,.98),glow=vec3(0.);
+  col=mix(before,after,lit);
+  float breath=fire>.5?.75+.5*noise(vec2(t*3.1,2.)):1.+.12*sin(t*.55);
+  glow+=light*exp(-r*r*mix(6.,34.,fire))*(.06+.16*lit+.05*rise)*breath;
+  glow+=light*exp(-pow((r-edge)*4.5,2.))*.42*sin(3.1416*k)*(.3+lum);
+  gl_FragColor=vec4(1.-(1.-min(col,1.))*(1.-min(glow,.9)),1.);
+}`;
+  // Falls run down, rivers run toward us, the sea only shimmers.
+  const FLOWS = {engedi: [0, 0.05], jordan: [-0.006, 0.006], elah: [-0.012, 0.012], redsea: [0.012, 0.004], jericho: [-0.006, 0.006], babylon: [0, 0.004], 'k-garden': [-0.006, 0.008]};
+  const pointer = {x: 0, y: 0};
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { pointer.x = e.clientX / innerWidth - 0.5; pointer.y = e.clientY / innerHeight - 0.5; } }, {passive: true});
+  let level = null; // how the phone was held at first; tilting from there shifts the view
+  addEventListener('deviceorientation', e => {
+    if (e.gamma === null) return;
+    level ??= {g: e.gamma, b: e.beta};
+    const near = (now, base) => Math.max(-1, Math.min(1, (now - base) / 40));
+    pointer.x = near(e.gamma, level.g) * 0.7; pointer.y = near(e.beta, level.b) * 0.5;
+    level.g += (e.gamma - level.g) * 0.004; level.b += (e.beta - level.b) * 0.004;
+  }, {passive: true});
+
+  async function start(box, place) {
+    const [img, map] = await Promise.all([App.loadPicture(place), App.loadPicture(place, '-m')]);
+    if (!box.isConnected || !box.seen || box.stop) return;
+    const canvas = el('canvas'), gl = canvas.getContext('webgl', {alpha: false, antialias: false, powerPreference: 'low-power'});
+    if (!gl) return;
+    const program = gl.createProgram();
+    for (const [type, code] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(program, s); }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(program)); return; }
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const at = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+    [img, map].forEach((source, i) => {
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+    });
+    const u = name => gl.getUniformLocation(program, name), set = Object.fromEntries(['scale', 'offset', 'par', 'lamp', 'flow', 't', 'rise', 'zoom', 'kind', 'look', 'stars', 'tex', 'map'].map(n => [n, u(n)]));
+    gl.uniform1i(set.tex, 0); gl.uniform1i(set.map, 1);
+    gl.uniform2f(set.lamp, place.light[0], place.light[1]); gl.uniform2f(set.flow, ...(FLOWS[place.id] || [0, 0]));
+    gl.uniform1f(set.kind, {sun: 0, moon: 1, fire: 2}[place.light[2]]); gl.uniform1f(set.look, place.focus); gl.uniform1f(set.stars, +/bethlehem|stars/.test(place.id));
+    const size = () => {
+      const w = box.clientWidth, h = box.clientHeight, dense = Math.min(devicePixelRatio || 1, 2, 1500 / Math.max(w, h, 1));
+      canvas.width = Math.max(1, Math.round(w * dense)); canvas.height = Math.max(1, Math.round(h * dense));
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      const shape = w / h, sx = Math.min(1, shape / (4 / 3)), sy = Math.min(1, 4 / 3 / shape);
+      gl.uniform2f(set.scale, sx, sy); gl.uniform2f(set.offset, place.focus * (1 - sx), 0.4 * (1 - sy));
+    };
+    const resize = new ResizeObserver(size); resize.observe(box);
+    const now = {rise: box.motion.rise, zoom: box.camera.zoom, x: 0, y: 0, turn: box.camera.x};
+    let frame = 0, last = 0, begun = 0;
+    const draw = time => {
+      frame = requestAnimationFrame(draw);
+      if (time - last < 30) return; // about 30 pictures a second is smooth for slow movement and easy on a battery
+      const dt = Math.min(0.1, (time - last) / 1000); last = time; begun ||= time;
+      const t = (time - begun) / 1000, ease = r => 1 - Math.exp(-dt * r), scrolled = box.getBoundingClientRect().top / innerHeight;
+      const want = box.motion.rise - now.rise; now.rise += Math.sign(want) * Math.min(Math.abs(want), dt * 0.22);
+      now.zoom += (box.camera.zoom - now.zoom) * ease(1.1); now.turn += (box.camera.x - now.turn) * ease(1.1);
+      now.x += (pointer.x - now.x) * ease(3); now.y += (pointer.y - now.y) * ease(3);
+      gl.uniform1f(set.t, t); gl.uniform1f(set.rise, now.rise); gl.uniform1f(set.zoom, now.zoom + 0.012 * (1 - Math.cos(t * 0.16)));
+      gl.uniform2f(set.par, -now.x * 0.045 + now.turn + 0.008 * Math.sin(t * 0.31), -now.y * 0.022 + scrolled * 0.05 + 0.003 * Math.sin(t * 0.23));
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!canvas.isConnected) { box.append(canvas); requestAnimationFrame(() => canvas.classList.add('on')); }
+    };
+    size();
+    box.stop = () => { cancelAnimationFrame(frame); resize.disconnect(); canvas.remove(); gl.getExtension('WEBGL_lose_context')?.loseContext(); box.stop = null; };
+    canvas.addEventListener('webglcontextlost', () => box.stop?.());
+    frame = requestAnimationFrame(draw);
+  }
+  const boxes = new WeakMap();
+  const sync = box => {
+    const go = box.seen && box.isConnected && !document.hidden && !App.calm();
+    if (go && !box.stop && !box.starting) { box.starting = true; start(box, boxes.get(box)).catch(() => {}).finally(() => { box.starting = false; }); }
+    if (!go) box.stop?.();
   };
-  App.shareVerse = async (text, ref, name) => {
-    const blob = await App.verseImage(text, ref, name);
-    const file = new File([blob], ref.replace(/[^\p{L}\d]+/gu, '-') + '.png', {type: 'image/png'});
-    if (navigator.canShare?.({files: [file]})) {
-      try { await navigator.share({files: [file], text: '“' + text.replace(/^[“"«]|[”"»]$/g, '') + '” ' + ref}); return; } catch (error) { if (error.name === 'AbortError') return; }
-    }
-    App.download(blob, file.name);
-    App.say(App.t('downloaded'));
+  const eye = new IntersectionObserver(entries => { for (const e of entries) { e.target.seen = e.isIntersecting; e.target.met ||= e.isIntersecting; sync(e.target); } }, {rootMargin: '40px'});
+  const onscreen = new Set();
+  const watch = (box, place) => { boxes.set(box, place); onscreen.add(box); eye.observe(box); };
+  const sweep = () => { for (const box of onscreen) if (box.isConnected) sync(box); else if (box.met) { box.stop?.(); eye.unobserve(box); onscreen.delete(box); } };
+  App.restPictures = sweep; // called when a page has been replaced or the movement setting changes
+  document.addEventListener('visibilitychange', sweep);
+
+  // The wide picture at the top of a page, with the title on it.
+  // Text sits on a shade of the picture's own ground colour. A picture that is dark there already needs less.
+  App.veil = place => { const [r, g, b] = place.tones[1].match(/\w\w/g).map(x => parseInt(x, 16)); return (0.3 * r + 0.59 * g + 0.11 * b) < 34 ? 0.72 : 1; };
+  App.hero = ({place, rise = 1, size = 'tall', tag = true, extra = '', copy}) => {
+    const picture = App.picture(place, {rise, live: true});
+    const node = el('header.hero.' + size, {style: {'--sky': place.tones[0], '--ground': place.tones[1], '--veil': App.veil(place)}}, picture, el('div.hero-copy', null, copy,
+      (tag || extra) && el('div.hero-row', null, extra, tag && el('button.place-tag', {type: 'button', aria: {haspopup: 'dialog', label: App.t('aboutPicture') + ': ' + place.name[App.langIndex()]}, onclick: () => App.placeSheet(place)}, App.glyph('pin'), el('span', null, place.name[App.langIndex()])))));
+    node.picture = picture;
+    App.tint(place);
+    return node;
+  };
+  App.tint = place => { document.body.style.setProperty('--h', place.hue); document.body.dataset.ground = place.tones[1]; };
+  App.placeSheet = place => {
+    const L = App.langIndex(), [b, c, v] = place.ref;
+    const box = App.sheet(place.name[L], [App.picture(place, {live: true, sizes: '34rem'}), el('p.place-line', null, place.line[L]),
+      el('a.button.primary.full', {href: '#/bible/' + b + '/' + c + '/' + v, onclick: App.closeSheet}, App.glyph('bible'), App.refName(b, c, App.lang, v)), el('p.hint', null, App.t('aboutPictures'))], {onclose: App.restPictures});
+    box.classList.add('place-sheet');
   };
 })();

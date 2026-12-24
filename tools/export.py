@@ -13,9 +13,13 @@ dest.mkdir(parents=True, exist_ok=True)
 media = {}
 
 for folder in ["media", "books"]:
-    for path in sorted((dist / folder).iterdir()):
+    for path in sorted((dist / folder).glob("*.*")):
         mime = {".jpg": "image/jpeg", ".mp3": "audio/mpeg", ".pdf": "application/pdf"}[path.suffix]
         media[folder + "/" + path.name] = "data:" + mime + ";base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+
+# The single file carries each painting in its small size, with the map that makes it move.
+for path in sorted((dist / "media/places").glob("*-[sm].webp")):
+    media["media/places/" + path.name] = "data:image/webp;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
 
 css = (dist / "style.css").read_text(encoding="utf-8")
 # Embed the bundled fonts so the standalone file needs no folder beside it.

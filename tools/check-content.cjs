@@ -12,7 +12,7 @@ function readData(file, name) {
   return JSON.parse(src.slice(prefix.length).replace(/;$/, ''));
 }
 for (const file of ['index.html','style.css','sw.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png']) check(file);
-for (const font of ['fraunces-opsz.woff2','fraunces-opsz-italic.woff2','manrope-wght.woff2','quicksand-700.woff2','OFL.txt','atkinson-400.woff2','atkinson-700.woff2','Atkinson-LICENSE.txt']) check('fonts/' + font);
+for (const font of ['newsreader-opsz.woff2','newsreader-opsz-italic.woff2','manrope-wght.woff2','quicksand-700.woff2','OFL.txt','atkinson-400.woff2','atkinson-700.woff2','Atkinson-LICENSE.txt']) check('fonts/' + font);
 const json = file => JSON.parse(fs.readFileSync(path.join(dist, file), 'utf8'));
 const books = {};
 for (const lang of ['en','es','pt','fr']) for (const group of ['adults','teens','kids']) books[lang + '-' + group] = json('data/' + lang + '-' + group + '.json');
@@ -52,8 +52,12 @@ assert.equal(passages.length,3);
 for (const {id,verses,starts} of passages) {
   assert.equal(verses.length,starts.length,id);
   assert(starts.every((t,i) => Number.isFinite(t) && (i ? t > starts[i-1] : t === 0)),id);
-  for (const ext of ['mp3','jpg']) check('media/' + id + '.' + ext);
+  check('media/' + id + '.mp3');
 }
+const places = [...fs.readFileSync(path.join(dist, 'js/places.js'), 'utf8').matchAll(/^    \['([\w-]+)', \d/gm)].map(m => m[1]);
+assert.equal(places.length, 45);
+for (const id of places) for (const kind of ['', '-s', '-m']) check('media/places/' + id + kind + '.webp');
+assert.equal(fs.readdirSync(path.join(dist, 'media/places')).length, places.length * 3);
 let chapters = 0;
 for (const lang of ['en','es','pt','fr']) {
   const files = fs.readdirSync(path.join(dist, 'bible', lang));
@@ -66,4 +70,4 @@ for (const lang of ['en','es','pt','fr']) {
 }
 assert.equal(chapters, 4 * 1189);
 console.log('Verified four Bibles of 66 books and 1,189 chapters.');
-console.log('Verified 4,380 readings, 12 editions, all Portuguese Teens sections and reference numbers, three timed passages and local assets.');
+console.log('Verified 4,380 readings, 12 editions, all Portuguese Teens sections and reference numbers, three timed passages, 45 paintings and local assets.');

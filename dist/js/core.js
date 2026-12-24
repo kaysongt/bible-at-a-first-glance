@@ -81,6 +81,7 @@ globalThis.App = globalThis.App || {};
     dove: '<path d="M4 14.5c3.5.6 6.3-.4 8.3-3.3L15 7.3a2.6 2.6 0 0 1 4.6 1.2l1.4.8-1.6.7c-.6 4.9-4.5 8.3-9.6 8.3-2.4 0-4.4-1.2-5.8-3.8zm7.3-3.6C9.6 8.4 7.4 7 4.5 6.5c.4 3.6 2.4 5.8 5.6 6.3"/>',
     voice: '<path d="M12 3.8a2.7 2.7 0 0 1 2.7 2.7v5a2.7 2.7 0 0 1-5.4 0v-5A2.7 2.7 0 0 1 12 3.8zM6 11.3a6 6 0 0 0 12 0M12 17.3v3"/>',
     cloud: '<path d="M7 18.5a4 4 0 0 1-.5-8A5.8 5.8 0 0 1 17.6 9a4.8 4.8 0 0 1-.6 9.5z"/>',
+    pin: '<path d="M12 21s-6.500-6-6.500-11.200a6.500 6.500 0 0 1 13 0C18.500 15 12 21 12 21z"/><circle cx="12" cy="9.800" r="2.300"/>',
     calendar: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 3v4m7-4v4"/>'
   };
   App.icon = name => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + paths[name] + '</svg>';
