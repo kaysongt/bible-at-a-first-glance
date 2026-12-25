@@ -76,7 +76,7 @@
         const n = from + i + 1, done = x?.days[n - 1], due = x && x.state === 'on' && x.due === n;
         return el('li', {value: n}, el('a' + (done ? '.done' : '') + (due ? '.due-now' : ''), {href: '#/plan/' + plan.id + '/' + n}, App.arch(done ? 1 : 0), el('span', null,
           el('small', null, t('dayN', {n}) + (due ? ', ' + t('dueToday').toLowerCase() : x && x.state === 'on' && x.due >= 1 && n > x.due ? ', ' + App.formatDate(D.add(x.start, n - 1), {day: 'numeric', month: 'short'}) : '')),
-          el('strong', null, items.map(it => itemName(it, book)).join(', '))), done && el('span.sr', null, t('readState')), glyph('right')));
+          el('strong', {lang: book && App.editionLang(aud)}, items.map(it => itemName(it, book)).join(', '))), done && el('span.sr', null, t('readState')), glyph('right')));
       }));
       more.hidden = expanded;
     };

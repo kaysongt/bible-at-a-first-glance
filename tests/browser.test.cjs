@@ -70,6 +70,23 @@ test('browser', all, async t => {
       assert.equal(await page.locator('dialog[open]').count(), 0);
       await done(page);
     }),
+    job('the Preteen edition: every part, its own record, and English in every language', async () => {
+      const page = await open('#/today', {time: '2026-01-01T09:00:00-05:00'});
+      await page.locator('main .editions').getByRole('radio', {name: 'Preteens', exact: true}).check();
+      await page.getByRole('heading', {name: 'Look at Jesus and Grow'}).first().waitFor();
+      assert.deepEqual(await page.locator('.part h2').allInnerTexts(), ['Who I am in Christ', 'Think about it', 'Try this today', 'Let’s pray', 'I declare', 'Read more']);
+      assert.equal(await page.locator('.part[data-role=further] a').first().getAttribute('href'), '#/bible/2CO/3/16');
+      await toolbar(page); await page.locator('.dock-done').click();
+      assert((await records(page))['dev:preteens:2026:0']);
+      const pdf = await page.locator('footer.book a').getAttribute('href');
+      assert.equal((await page.request.get(new URL(pdf, BASE).href)).status(), 200);
+      assert.equal(await page.getByText('This edition is in English for now.').count(), 0);
+      await page.evaluate(() => App.setLang('es'));
+      await page.getByText('Por ahora, esta edición está solo en inglés.').waitFor();
+      assert.equal(await page.locator('article.reading').getAttribute('lang'), 'en');
+      assert.equal(await page.locator('.part[data-role=further] a').first().getAttribute('href'), '#/bible/2CO/3/16');
+      await done(page);
+    }),
     job('welcome closed without a choice leaves Adults selected on the page', async () => {
       const page = await open('#/today', {welcomed: false});
       await page.locator('dialog .button.primary').click();
@@ -310,7 +327,7 @@ test('browser', all, async t => {
     job('old links and old saved data carry over', async () => {
       for (const [hash, want] of [['#devotionals', '.week'], ['#reader', '.scripture'], ['#library', '.scripture'], ['#bookmarks', '.stats'], ['#/nonsense', '.week']]) { const page = await open(hash); await page.locator(want).waitFor(); await done(page); }
     }),
-    ...[['paper', 'en', 'adults', 2], ['night', 'es', 'kids', 2], ['paper', 'fr', 'teens', 5], ['night', 'pt', 'teens', 4], ['paper', 'pt', 'kids', 5]].map(([theme, lang, aud, size]) =>
+    ...[['paper', 'en', 'adults', 2], ['night', 'es', 'kids', 2], ['paper', 'fr', 'teens', 5], ['night', 'pt', 'teens', 4], ['paper', 'pt', 'kids', 5], ['night', 'en', 'preteens', 5], ['paper', 'pt', 'preteens', 5], ['paper', 'es', 'preteens', 2]].map(([theme, lang, aud, size]) =>
       job(`accessible and nothing cut off: ${theme} ${lang} ${aud} size ${size}`, async () => {
         const page = await open('#/today', {viewport: {width: size > 2 ? 320 : 390, height: 780}, prefs: {theme, lang, aud, size, font: size === 5 ? 'clear' : 'book'}, rec: {'hl:JHN.3.16': {c: 'gold'}, 'hl:JHN.3.3': {c: 'rose'}, 'nt:JHN.3.16': {text: 'A note'}, 'en:peace': {start: '2026-01-01', run: 1, state: 'on', aud}, 'bm:dev.kids.3': {}}});
         await page.evaluate(fs.readFileSync(axePath, 'utf8'));

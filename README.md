@@ -2,7 +2,7 @@
 
 [Open the app](https://bible.thekti.org)
 
-Dr. Kay Ijisesan’s *365 Days of Upgrade* for Adults, Teens and Kids, with reading plans, the whole Bible and daily tracking, in English, Spanish, Portuguese and French.
+Dr. Kay Ijisesan’s *365 Days of Upgrade* for Adults, Teens, Preteens and Kids, with reading plans, the whole Bible and daily tracking, in English, Spanish, Portuguese and French.
 
 - **Today** opens on today’s reading, over a painting of a place in the Bible. *Start reading* shows it one card at a time. Mark it as read and light fills the picture.
 - **Plans** has 24 plans. Start one, pause it, move it to today, or leave it.
@@ -43,7 +43,8 @@ If the address changes, update `og:url` and `og:image` in `dist/index.html`. If 
 
 ## Change something
 
-- Readings: `dist/data/{language}-{edition}.json`, 365 entries in calendar order.
+- Readings: `dist/data/{language}-{edition}.json`, 365 entries in calendar order. The Preteen edition is only in English so far; when a translation arrives, change `App.editionLang` in `dist/js/today.js` and the matching line in `dist/sw.js`.
+- `python tools/import_preteens.py BOOK.pdf` rebuilds the Preteen readings from the book (needs `pdfplumber`).
 - Interface words: `dist/js/i18n.js`, always in all four languages.
 - Plans: `dist/js/plans.js`.
 - Paintings: `dist/js/places.js` lists the 45 places, each with its name, verse, colours and light source. `dist/media/places` has three files for each: the painting, a small copy, and a map (`-m`) in four quarters: nearness, sky, water and plants. `dist/js/scene.js` uses the map to make the picture move. Give a changed painting a new name, because browsers keep the old one.

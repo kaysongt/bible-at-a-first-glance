@@ -125,7 +125,7 @@ test('every reference in the devotionals opens a real verse', () => {
   let links = 0; const missing = [];
   for (const lang of ['en', 'es', 'pt', 'fr']) {
     const bible = {}; const chapter = (b, c) => (bible[b] ??= JSON.parse(fs.readFileSync(path.join(dist, 'bible', lang, b + '.json'))))[c - 1];
-    for (const aud of ['adults', 'teens', 'kids']) JSON.parse(fs.readFileSync(path.join(dist, 'data', lang + '-' + aud + '.json'))).forEach(([, blocks], i) => {
+    for (const aud of ['adults', 'teens', 'kids', ...(lang === 'en' ? ['preteens'] : [])]) JSON.parse(fs.readFileSync(path.join(dist, 'data', lang + '-' + aud + '.json'))).forEach(([, blocks], i) => {
       for (const text of [blocks[1][1], blocks.at(-1)[1]]) {
         const refs = App.parseRefs(text, lang).filter(x => x.text);
         if (!refs.length) missing.push(lang + aud + (i + 1) + ' ' + text);
@@ -139,7 +139,7 @@ test('every reference in the devotionals opens a real verse', () => {
 });
 
 test('every day and plan has a place, and finished days are kept', () => {
-  for (const aud of ['adults', 'teens', 'kids']) {
+  for (const aud of ['adults', 'teens', 'preteens', 'kids']) {
     const days = Array.from({length: 365}, (_, i) => App.placeFor(i, aud));
     assert(days.every(p => p && Boolean(p.kids) === (aud === 'kids')), aud);
     assert.equal(new Set(days).size, App.placeSet(aud).length, aud + ' sees them all');

@@ -276,6 +276,7 @@ body:has(.dock) main::after{transition:opacity .3s;content:'';position:fixed;z-i
 .scripture{font-family:var(--serif);font-size:var(--read);line-height:1.66;font-weight:400}
 .scripture .para+.para{margin-top:.8em}.scripture .single{margin-top:.5em}
 .scripture .line{padding-left:1.6em;text-indent:-.8em}.scripture .line.indent{padding-left:2.8em}
+@media(max-width:360px){.scripture{overflow-wrap:break-word}.scripture .line{padding-left:.9em;text-indent:-.5em}.scripture .line.indent{padding-left:1.6em}}
 .scripture .para+.line,.scripture .line+.para{margin-top:.8em}
 .scripture .heading{font:italic 460 1em/1.5 var(--serif);color:var(--muted);margin:1.2em 0 .6em}.scripture .heading:first-child{margin-top:0}
 .verse{cursor:pointer;border-radius:4px;padding:.1em 0;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .3s}

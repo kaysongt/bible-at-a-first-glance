@@ -2,7 +2,9 @@
 (() => {
   const {el, t, glyph, dates: D} = App;
   App.views = App.views || {};
-  App.edition = aud => App.load('data/' + App.lang + '-' + aud + '.json');
+  // The Preteen book is only in English so far, so every language reads it in English.
+  App.editionLang = aud => aud === 'preteens' ? 'en' : App.lang;
+  App.edition = aud => App.load('data/' + App.editionLang(aud) + '-' + aud + '.json');
 
   // A short panel at the end of every reading. `keys` are the records it writes.
   App.finishPanel = ({keys, prompt, place, after}) => {
@@ -29,8 +31,8 @@
   };
   App.dock = (...buttons) => el('div.dock', {role: 'toolbar', aria: {label: t('bookName')}}, buttons);
   App.dockButton = (icon, label, props) => el('button.dock-button', {type: 'button', ...props}, glyph(icon), el('span.dock-label', null, label));
-  App.listenButton = nodes => {
-    const button = App.dockButton('listen', t('listen'), {onclick: () => App.speaker.on ? App.speaker.stop() : App.speaker.read(nodes(), App.lang, on => {
+  App.listenButton = (nodes, lang = App.lang) => {
+    const button = App.dockButton('listen', t('listen'), {onclick: () => App.speaker.on ? App.speaker.stop() : App.speaker.read(nodes(), lang, on => {
       button.setAttribute('aria-pressed', String(on));
       button.querySelector('.glyph').innerHTML = App.icon(on ? 'stop' : 'listen');
       button.querySelector('.dock-label').textContent = t(on ? 'stop' : 'listen');
@@ -59,14 +61,14 @@
     App.leaving(store);
     return el('div.note-field', null, el('label', {htmlFor: id}, t('yourThoughts')), area, el('p.hint', {id: id + '-hint'}, t('privateNote')));
   };
-  App.linkRefs = text => App.parseRefs(text, App.lang).map(r => typeof r === 'string' ? r : el('a', {href: '#/bible/' + r.code + '/' + r.chapter + '/' + r.verse}, r.text));
+  App.linkRefs = (text, lang = App.lang) => App.parseRefs(text, lang).map(r => typeof r === 'string' ? r : el('a', {href: '#/bible/' + r.code + '/' + r.chapter + '/' + r.verse}, r.text));
 
-  const roles = {adults: ['thought', 'challenge', 'prayer', 'confession', 'further'], teens: ['identity', 'thought', 'challenge', 'prayer', 'confession', 'further'], kids: ['identity', 'talk', 'try', 'prayer', 'confession', 'further']};
+  const roles = {adults: ['thought', 'challenge', 'prayer', 'confession', 'further'], teens: ['identity', 'thought', 'challenge', 'prayer', 'confession', 'further'], preteens: ['identity', 'thought', 'try', 'prayer', 'confession', 'further'], kids: ['identity', 'talk', 'try', 'prayer', 'confession', 'further']};
   const roleIcons = {identity: 'heart', thought: 'spark', talk: 'chat', challenge: 'step', try: 'star', prayer: 'dove', confession: 'voice', further: 'bible'};
   // Some headings are stored as "Who i am in christ". The data stays untouched; only the display is tidied.
   const tidy = text => { const out = text.replace(/\b(christ|cristo)\b/g, App.capital); return App.lang === 'en' ? out.replace(/(^|\s)i(?=\s)/g, '$1I') : out; };
   function body(blocks, aud, share) {
-    const out = [];
+    const out = [], lang = App.editionLang(aud);
     const total = blocks.filter(b => b[0] === 'h').length;
     let part = el('section.reflection'), n = 0, first = true;
     out.push(part);
@@ -74,13 +76,13 @@
       if (kind === 'v') {
         const ref = blocks[i + 1]?.[0] === 'r' ? blocks[i + 1][1] : '';
         part.append(el('figure.key-verse', null, el('blockquote.say' + (/^[“"«]/.test(text) ? '.quoted' : ''), null, text),
-          ref && el('figcaption', null, el('cite.say', null, App.linkRefs(ref)), el('button.text-button', {type: 'button', onclick: () => share(text, ref)}, glyph('share'), t('shareImage')))));
+          ref && el('figcaption', null, el('cite.say', null, App.linkRefs(ref, lang)), el('button.text-button', {type: 'button', onclick: () => share(text, ref)}, glyph('share'), t('shareImage')))));
       } else if (kind === 'h') {
         const role = roles[aud][n++] || 'thought';
         part = el('section.part', {data: {role: n === total ? 'further' : role}}, el('h2.say', null, el('span.part-icon', {html: App.icon(roleIcons[n === total ? 'further' : role]), aria: {hidden: 'true'}}), tidy(text)));
         out.push(part);
       } else if (kind === 'p') {
-        part.append(el('p.say' + (first ? '.lede' : ''), null, part.dataset.role === 'further' ? App.linkRefs(text) : text));
+        part.append(el('p.say' + (first ? '.lede' : ''), null, part.dataset.role === 'further' ? App.linkRefs(text, lang) : text));
         first = false;
       }
     });
@@ -102,7 +104,7 @@
   }
   // Each picker is its own group, so the one in the welcome sheet cannot clear the one on the page.
   let pickers = 0;
-  App.audPicker = (current, choose, group = 'edition-' + (++pickers)) => el('fieldset.segments.editions', null, el('legend.sr', null, t('edition')), ['adults', 'teens', 'kids'].map(a =>
+  App.audPicker = (current, choose, group = 'edition-' + (++pickers)) => el('fieldset.segments.editions', null, el('legend.sr', null, t('edition')), ['adults', 'teens', 'preteens', 'kids'].map(a =>
     el('label', {data: {aud: a}}, el('input', {type: 'radio', name: group, value: a, checked: a === current, onchange: () => choose(a)}), el('span', null, t(a)))));
 
   App.pickDate = async (iso, aud) => {
@@ -135,39 +137,39 @@
     const book = await App.edition(aud), [title, blocks] = book[index];
     const run = en && en.state !== 'left' ? en.run : null;
     const keys = [ctx && run ? App.store.planKey(ctx.plan.id, run, ctx.day, ctx.item) : App.store.devKey(aud, iso || D.ofReading(index, today.slice(0, 4)))];
-    const ptTeens = App.lang === 'pt' && aud === 'teens', L = App.langIndex();
+    const ptTeens = App.lang === 'pt' && aud === 'teens', L = App.langIndex(), lang = App.editionLang(aud), foreign = lang !== App.lang && lang;
     document.body.dataset.aud = aud;
     const isDone = () => keys.every(k => App.store.done(k)), rise = () => isDone() ? 1 : 0.5;
     const verse = blocks.find(b => b[0] === 'v')[1], source = blocks.find(b => b[0] === 'r')?.[1] || '';
     const share = (text = verse, ref = source) => App.shareVerse(text, ref.replace(/\s*[(·]\s*NKJV\)?/i, ' NKJV'), place);
-    const begin = el('button.button.light', {type: 'button', aria: {haspopup: 'dialog'}, onclick: () => App.openGuide({title, ...App.guideSteps(blocks, roles[aud], aud === 'kids' ? 32 : 46), place, keys, icons: roleIcons, tidy, share,
+    const begin = el('button.button.light', {type: 'button', aria: {haspopup: 'dialog'}, onclick: () => App.openGuide({title, ...App.guideSteps(blocks, roles[aud], {kids: 32, preteens: 38}[aud] || 46), lang, place, keys, icons: roleIcons, tidy, share,
       after: ctx && (() => { location.hash = '#/plan/' + ctx.plan.id; })})});
     const paintBegin = () => begin.replaceChildren(glyph(isDone() ? 'check' : 'play'), t(isDone() ? 'readAgain' : 'begin'));
     paintBegin();
     const hero = App.hero({place, rise: rise(), extra: begin, copy: [
       ctx ? el('a.chip', {href: '#/plan/' + ctx.plan.id}, glyph('left'), ctx.plan.title[L]) :
         el('button.chip', {type: 'button', aria: {haspopup: 'dialog', label: t('chooseDay') + ': ' + App.formatDate(iso)}, onclick: () => App.pickDate(iso, aud)}, glyph('calendar'), (iso === today ? t('today') + ', ' : '') + App.formatDate(iso)),
-      el('h1.say', {tabIndex: -1}, title),
+      el('h1.say', {tabIndex: -1, lang: foreign}, title),
       el('p', null, ctx ? t('dayOf', {n: ctx.day, total: ctx.plan.days.length}) : t('dayOf', {n: index + 1, total: 365}))]});
     App.live(() => { hero.picture.rise(rise()); paintBegin(); });
 
-    const article = el('article.reading', {lang: ptTeens ? 'pt-PT' : App.lang}, ptTeens && el('p.hint', null, t('draft')), body(blocks, aud, share));
+    const article = el('article.reading', {lang: ptTeens ? 'pt-PT' : lang}, ptTeens && el('p.hint', null, t('draft')), foreign && el('p.hint', {lang: App.lang}, t('englishOnly')), body(blocks, aud, share));
     const after = () => ctx ? el('a.button.primary', {href: '#/plan/' + ctx.plan.id}, t('backToPlan')) : '';
     const dueLinks = ctx || iso !== today ? '' : plansToday();
     const prev = iso && D.add(iso, -1), next = iso && D.add(iso, 1);
     const pager = iso && el('nav.pager', {aria: {label: t('chooseDay')}}, [[prev, 'previous', 'left'], [next, 'next', 'right']].map(([day, label, arrow]) =>
-      el('a.' + label, {href: day === today ? '#/today' : '#/day/' + day}, el('small', null, arrow === 'left' && glyph('left'), t(label) + ', ' + App.formatDate(day, {day: 'numeric', month: 'short'}), arrow === 'right' && glyph('right')), el('strong', null, book[D.reading(day)][0]))));
-    const pdf = App.lang === 'en' ? '365-days-of-upgrade-' + aud + '.pdf' : ptTeens ? '365-dias-de-upgrade-adolescentes.pdf' : null;
+      el('a.' + label, {href: day === today ? '#/today' : '#/day/' + day}, el('small', null, arrow === 'left' && glyph('left'), t(label) + ', ' + App.formatDate(day, {day: 'numeric', month: 'short'}), arrow === 'right' && glyph('right')), el('strong', {lang: foreign}, book[D.reading(day)][0]))));
+    const pdf = lang === 'en' ? '365-days-of-upgrade-' + aud + '.pdf' : ptTeens ? '365-dias-de-upgrade-adolescentes.pdf' : null;
     const drive = {es: {adults: '1lkqiO63eP1vRpaXY1A6nYtnqk-XUF0-O', kids: '1aabf_1hxOesTxluIaOV4Nl3CP8wYGRdL', teens: '1PeIhoaxUW9P-IdjETnKelAfktiBsE0-y'}, pt: {adults: '1HT8wPFbPXu9tPM5_EVBkgJvNUZCBI1wR', kids: '1FweEXdFShqP7IPUjIKAomxBM8cv37QHg'}, fr: {adults: '1r2t1GvxACdMildJwBaQBeye9r7hwWRxf', kids: '1JQ6cWDLsNE4i9zvg5Mog0d-lu_j1BlXa', teens: '1vGEAw9ZZPLWz1Mq2Wc2w0GI8eV3-mZ4Y'}};
     const credits = el('footer.book', null, el('img', {src: App.media('media/upgrade-' + aud + '.jpg'), alt: '', width: 72, height: 108, loading: 'lazy'}), el('div', null, el('strong', null, t('bookName')), el('p', null, t('by')),
       el('a.text-button', pdf ? {href: App.media('books/' + pdf), download: pdf} : {href: 'https://drive.google.com/file/d/' + drive[App.lang][aud] + '/view', target: '_blank', rel: 'noopener'}, glyph('download'), t(ptTeens ? 'ptPdf' : 'originalPdf')),
-      App.lang === 'en' && el('p.hint', {lang: 'en'}, 'Scripture taken from the New King James Version®. Copyright © 1982 by Thomas Nelson. Used by permission. All rights reserved.')));
+      lang === 'en' && el('p.hint', {lang: 'en'}, 'Scripture taken from the New King James Version®. Copyright © 1982 by Thomas Nelson. Used by permission. All rights reserved.')));
     const node = el('div.view.reading-view', null, hero,
       el('div.column', null,
         !ctx && [week(iso, aud), App.audPicker(aud, a => { App.store.setPref('aud', a); App.go(); })],
         dueLinks, article, App.noteField('dev.' + aud + '.' + (index + 1)),
         App.finishPanel({keys, prompt: t(iso === today ? 'finishPrompt' : 'finishOther'), place, after}), pager, credits),
-      App.dock(App.listenButton(() => [...node.querySelectorAll('.say')]), App.saveButton('bm:dev.' + aud + '.' + (index + 1)), App.dockButton('share', t('share'), {onclick: () => share()}), App.doneButton(keys)));
+      App.dock(App.listenButton(() => [...node.querySelectorAll('.say')], lang), App.saveButton('bm:dev.' + aud + '.' + (index + 1)), App.dockButton('share', t('share'), {onclick: () => share()}), App.doneButton(keys)));
     if (iso && iso.endsWith('02-29')) App.say(t('leap'));
     if (iso === today && !navigator.connection?.saveData) setTimeout(() => { App.loadPicture(App.placeFor(D.reading(next), aud)).catch(() => {}); }, 6000); // tomorrow's picture, ready and kept
     return {node, title, track: article};

@@ -52,7 +52,7 @@
           let href, title, text;
           if (a === 'dev') { href = '#/day/' + D.ofReading(+c - 1, D.today().slice(0, 4)); title = t('bookName') + ', ' + t(b); text = (await App.edition(b))[+c - 1][0]; }
           else { href = '#/bible/' + a + '/' + b + '/' + c; title = App.refName(a, +b, App.lang, +c); text = App.verseMap(await App.chapter(a, +b)).get(+c); }
-          return el('li', null, el('a.kept', {href, data: {hl: x.hl?.c || ''}, onclick: () => { if (a === 'dev') App.store.setPref('aud', b); }}, el('small', null, title), el('span', null, text), x.note && el('em', null, x.note.text)));
+          return el('li', null, el('a.kept', {href, data: {hl: x.hl?.c || ''}, onclick: () => { if (a === 'dev') App.store.setPref('aud', b); }}, el('small', null, title), el('span', {lang: a === 'dev' && App.editionLang(b)}, text), x.note && el('em', null, x.note.text)));
         } catch { return ''; }
       }));
       box.replaceChildren(el('h2', null, t('yourLibrary')), list.length ? el('ul.kept-list', null, rows) : el('div.empty', null, el('p', null, t('emptyLibrary')), el('a.button.quiet', {href: '#/bible'}, t('openBible'))),

@@ -1,6 +1,6 @@
 'use strict';
 // Offline reading and reminders. SHELL is written by tools/stamp.cjs; run it after changing any file listed there.
-const VERSION = 'e43fe37e6cf5';
+const VERSION = '9aaaf3ad6d7c';
 const SHELL = ["./","fonts/atkinson-400.woff2","fonts/atkinson-700.woff2","fonts/manrope-wght.woff2","fonts/newsreader-opsz-italic.woff2","fonts/newsreader-opsz.woff2","fonts/quicksand-700.woff2","icons/apple-touch.png","icons/badge.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/maskable-512.png","js/account.js","js/app.js","js/bible.js","js/bibleviews.js","js/core.js","js/guide.js","js/i18n.js","js/passages.js","js/places.js","js/plans.js","js/planviews.js","js/scene.js","js/share.js","js/store.js","js/today.js","js/you.js","manifest.webmanifest","style.css"];
 const LIBRARY = 'library';
 
@@ -56,7 +56,7 @@ self.addEventListener('push', event => event.waitUntil((async () => {
   try {
     const cache = await caches.open(LIBRARY), settings = await (await cache.match('reader-settings')).json();
     lang = settings.lang;
-    const now = new Date(), book = await (await cache.match('data/' + lang + '-' + settings.aud + '.json')).json();
+    const now = new Date(), book = await (await cache.match('data/' + (settings.aud === 'preteens' ? 'en' : lang) + '-' + settings.aud + '.json')).json();
     const leap = now.getMonth() === 1 && now.getDate() === 29 ? 28 : now.getDate();
     body = book[Math.round((Date.UTC(2025, now.getMonth(), leap) - Date.UTC(2025, 0, 1)) / 864e5)][0];
   } catch { /* the plain message still helps */ }

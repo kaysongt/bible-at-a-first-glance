@@ -24,7 +24,7 @@
     return {steps, further};
   };
 
-  App.openGuide = ({title, steps, further, place, keys, icons, tidy, after, share}) => {
+  App.openGuide = ({title, steps, further, lang, place, keys, icons, tidy, after, share}) => {
     const count = steps.length + 1, L = App.langIndex();
     let at = -1, listening = false;
     App.speaker.stop();
@@ -38,7 +38,7 @@
     const speak = () => {
       const nodes = [...stage.querySelectorAll('.step:not(.gone) .say')];
       if (!nodes.length) { listening = false; paintListen(); return; }
-      App.speaker.read(nodes, App.lang, on => {
+      App.speaker.read(nodes, lang, on => {
         if (on || !listening) return;
         if (App.speaker.finished && at < count - 1) setTimeout(() => { if (listening && box.open) go(at + 1); }, 500); else { listening = false; paintListen(); }
       });
@@ -50,7 +50,7 @@
         card.replaceChildren(...[el('h2.step-title', {tabIndex: -1}, t(read ? 'doneTitle' : 'finishOther')),
           el('p.step-note', null, read ? (s.current > 1 ? t('streakLine', {n: s.current}) : t('streakOne')) : t('finishHint')),
           read && el('p.step-place', null, glyph('pin'), el('span', null, el('strong', null, place.name[L]), el('br'), place.line[L])),
-          read && further && el('p.step-further', null, /^[^\d:]{3,24}: /.test(further) ? '' : t('furtherReading') + ': ', App.linkRefs(further).map(x => { if (x.nodeType) x.onclick = () => box.close(); return x; })),
+          read && further && el('p.step-further', null, /^[^\d:]{3,24}: /.test(further) ? '' : t('furtherReading') + ': ', App.linkRefs(further, lang).map(x => { if (x.nodeType) x.onclick = () => box.close(); return x; })),
           el('div.row', null, read ? [el('button.button.light', {type: 'button', onclick: () => { box.close(); after?.(); }}, t('close')), el('button.button.glass', {type: 'button', onclick: () => { box.close(); share(); }}, glyph('share'), t('share'))]
             : el('button.button.light', {type: 'button', onclick: () => { keys.forEach(k => App.store.finish(k)); if (App.store.full) App.say(t('deviceFull')); paint(); light(); card.querySelector('h2').focus(); }}, glyph('check'), t('markRead')))].filter(Boolean));
         card.classList.toggle('is-done', read);
@@ -58,7 +58,7 @@
       paint();
       return card;
     };
-    const card = s => el('div.step-inner', null,
+    const card = s => el('div.step-inner', {lang},
       s.role === 'verse' ? '' : s.title && el('h2.step-label', {tabIndex: -1}, glyph(icons[s.role] || 'spark'), el('span', null, tidy(s.title))),
       s.lines.map(x => el((s.role === 'verse' ? 'blockquote' : 'p') + '.say', null, x)), s.ref && el('p.step-ref', null, s.ref));
     const light = () => picture.rise(done() ? 1 : 0.25 + 0.25 * Math.max(0, at) / (count - 1));
@@ -85,7 +85,7 @@
       onpointerdown: e => { from = {x: e.clientX, y: e.clientY}; },
       onpointerup: e => { if (!from) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; from = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6 && !String(getSelection())) go(at + (dx < 0 ? 1 : -1)); },
       onclose: () => { listening = false; App.speaker.stop(); picture.stop?.(); box.remove(); document.body.classList.remove('guided'); }},
-      picture, el('div.guide-frame', null, bars, el('div.guide-top', null, el('span.guide-name', null, title), listen, el('button.guide-icon', {type: 'button', aria: {label: t('close')}, onclick: () => box.close(), html: App.icon('close')})), stage, el('div.guide-foot', null, back, next)));
+      picture, el('div.guide-frame', null, bars, el('div.guide-top', null, el('span.guide-name', {lang}, title), listen, el('button.guide-icon', {type: 'button', aria: {label: t('close')}, onclick: () => box.close(), html: App.icon('close')})), stage, el('div.guide-foot', null, back, next)));
     App.leaving(() => { if (box.open) box.close(); });
     document.body.append(box); document.body.classList.add('guided');
     box.showModal(); paintListen(); go(0);

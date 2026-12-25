@@ -16,6 +16,7 @@ for (const font of ['newsreader-opsz.woff2','newsreader-opsz-italic.woff2','manr
 const json = file => JSON.parse(fs.readFileSync(path.join(dist, file), 'utf8'));
 const books = {};
 for (const lang of ['en','es','pt','fr']) for (const group of ['adults','teens','kids']) books[lang + '-' + group] = json('data/' + lang + '-' + group + '.json');
+books['en-preteens'] = json('data/en-preteens.json'); // only in English so far
 check('books/365-dias-de-upgrade-adolescentes.pdf');
 const headings = ['Quem sou em Cristo', 'Para refletir', 'Desafio', 'Oração', 'Declaro', 'Para ler mais'];
 const numbers = text => text.match(/\d+/g) || [];
@@ -30,10 +31,10 @@ books['pt-teens'].forEach(([title, blocks], i) => {
   assert(!title.includes('�'),day);
 });
 let count = 0;
-for (const group of ['adults','kids','teens']) {
+for (const group of ['adults','kids','teens','preteens']) {
   check('books/365-days-of-upgrade-' + group + '.pdf');
   check('media/upgrade-' + group + '.jpg');
-  for (const lang of ['en','es','fr','pt']) {
+  for (const lang of group === 'preteens' ? ['en'] : ['en','es','fr','pt']) {
     const key = lang + '-' + group;
     assert.equal(books[key]?.length,365,key);
     // The reader styles each section by position, so every entry must keep this shape.
@@ -46,7 +47,7 @@ for (const group of ['adults','kids','teens']) {
     }
   }
 }
-assert.equal(count,4380);
+assert.equal(count,4745);
 const passages = readData('js/passages.js','PASSAGES');
 assert.equal(passages.length,3);
 for (const {id,verses,starts} of passages) {
@@ -70,4 +71,4 @@ for (const lang of ['en','es','pt','fr']) {
 }
 assert.equal(chapters, 4 * 1189);
 console.log('Verified four Bibles of 66 books and 1,189 chapters.');
-console.log('Verified 4,380 readings, 12 editions, all Portuguese Teens sections and reference numbers, three timed passages, 45 paintings and local assets.');
+console.log('Verified 4,745 readings, 13 editions, all Portuguese Teens sections and reference numbers, three timed passages, 45 paintings and local assets.');

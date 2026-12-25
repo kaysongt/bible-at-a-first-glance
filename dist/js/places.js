@@ -152,7 +152,7 @@
     if (index === 0) return App.place(kids ? 'k-garden' : 'beginning');
     if (index === 357 || index === 358) return App.place(kids ? 'k-stable' : 'bethlehem');
     const set = App.placeSet(aud), n = set.length - 1; // the last one is kept for Christmas
-    return set[kids ? index * 5 % n : (index * 7 + (aud === 'teens' ? 13 : 0)) % n];
+    return set[kids ? index * 5 % n : (index * 7 + ({teens: 13, preteens: 27}[aud] || 0)) % n];
   };
   const books = {};
   for (const pair of ('GEN beginning EXO sinai LEV sinai NUM wilderness DEU nebo JOS jericho JDG elah RUT barley 1SA elah 2SA jerusalem 1KI lebanon 2KI carmel 1CH jerusalem 2CH jerusalem ' +
