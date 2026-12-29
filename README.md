@@ -9,7 +9,24 @@ Dr. Kay Ijisesan’s *365 Days of Upgrade* for Adults, Teens and Kids, with read
 - **Bible** has 66 books in each language, with highlights, notes, saved verses, listening and pictures to share.
 - **You** shows streaks, the year, the places you have seen, saved verses, account, daily reminder and reading comfort.
 
-Everything works without an account and is kept on the device. Accounts and reminders need the small server described below. Without it the app hides them and still offers a calendar reminder.
+## First visit and returning readers
+
+On the hosted reader with accounts enabled, choose a language and an edition, then sign in or create an account. New accounts need a first name, email and password. Readers under 16 need a parent or guardian to set up the account. Save the recovery code somewhere private. Signing in brings earlier readings and notes from this device into the account.
+
+On the next visit the reader checks the saved session and opens the requested page. An active reader's session lasts 180 days and renews at most once a day on a session check or sync. The session cookie is Secure, HttpOnly and SameSite=Lax. The browser keeps reading data locally for offline use. If the session expires while changes are waiting to sync, sign back in with the same account to save them. On a shared device, go online and choose **You → Sign out** when finished.
+
+The standalone export and static deployments without the account server keep the device-only welcome flow and calendar reminders.
+
+## KingsWord mobile app handoff
+
+Open [Today](https://bible.thekti.org/) or [Plans](https://bible.thekti.org/#/plans) in a persistent, top-level in-app browser. Use the same browser profile every time. Enable JavaScript, local storage and first-party cookies. Keep site data when the view closes. Private browsing, clearing the cookie store or embedding the reader in a cross-site iframe can break session restoration. No credentials or session tokens belong in the link.
+
+Before release, repeat these checks in the staging app on iPhone and Android.
+
+1. Open Plans from the app, choose an edition, create a test account and save the recovery code. Check that Plans opens.
+2. Start a plan, save a note and wait for the saved confirmation under You.
+3. Close the entire KingsWord app and reopen the reader. Check that the plan and note are still there without a login prompt.
+4. Sign out, reopen and verify that the reader asks for sign-in. A different account should see none of the first reader's personal data.
 
 ## Run it here
 

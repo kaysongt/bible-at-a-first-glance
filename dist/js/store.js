@@ -26,10 +26,10 @@
     function save(replace = false) {
       if (!replace) {
         const other = read(); // another tab may have written since we last looked
-        if ((other.owner ?? null) === owner) {
-          for (const [k, r] of Object.entries(other.rec || {})) if (newer(r, rec[k])) rec[k] = r;
-          for (const k of other.dirty || []) if (!sent.has(k + '@' + rec[k]?.t)) dirty.add(k);
-        }
+        // A delayed save from a stale tab must not undo sign-out or an account switch.
+        if ((other.owner ?? null) !== owner) return;
+        for (const [k, r] of Object.entries(other.rec || {})) if (newer(r, rec[k])) rec[k] = r;
+        for (const k of other.dirty || []) if (!sent.has(k + '@' + rec[k]?.t)) dirty.add(k);
       }
       try { storage.setItem(KEY, JSON.stringify({rec, dirty: [...dirty], rev, owner})); store.full = false; } catch { store.full = true; }
     }

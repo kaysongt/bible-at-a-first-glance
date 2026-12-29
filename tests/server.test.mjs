@@ -41,9 +41,66 @@ test('sign up, sign in, sign out', async () => {
   assert(!stored.includes(ada.secret) && !stored.includes(r.recovery) && !stored.includes(a.jar.split('=')[1]), 'nothing reusable is stored');
   assert.equal((await client(env).call('/api/signup', ada)).error, 'taken');
   assert.equal((await client(env).call('/api/signup', {...ada, email: 'x@y.zz', adult: false})).error, 'adult');
+  assert.equal((await client(env).call('/api/signup', {...ada, email: 'x@y.zz', name: '  '})).error, 'name');
   await a.call('/api/logout', {}); assert.equal((await a.call('/api/me')).user, null);
   assert.equal((await a.call('/api/login', {...ada, secret: secret('b')})).status, 401);
   assert.equal((await a.call('/api/login', ada)).status, 200);
+});
+test('a returning reader can resume with just the persistent cookie, and inactivity still expires it', async () => {
+  const env = {DB: database()}, a = client(env), reopened = client(env);
+  const start = Date.parse('2026-01-01T09:00:00Z'), day = 864e5;
+  const issued = await a.call('/api/signup', ada, {now: start});
+  assert.match(issued.set, /HttpOnly; Secure; SameSite=Lax; Max-Age=15552000$/);
+  const result = await reopened.call('/api/me', null, {now: start + 160 * day, headers: {cookie: a.jar}});
+  assert.deepEqual(result.user, issued.user);
+  assert.equal(result.set, issued.set, 'refresh browser expiry without breaking another open tab');
+  const expiry = () => env.DB.sql.prepare('SELECT expires FROM sessions').get().expires;
+  assert.equal(expiry(), start + 340 * day);
+  assert.equal((await reopened.call('/api/sync', {userId: issued.user.id}, {now: start + 161 * day - 1})).set, null);
+  assert.equal(expiry(), start + 340 * day, 'no additional session writes within one day');
+  const sync = await reopened.call('/api/sync', {userId: issued.user.id}, {now: start + 200 * day});
+  assert.equal(sync.status, 200);
+  assert.equal(sync.set, issued.set);
+  assert.equal(expiry(), start + 380 * day);
+  const expired = await reopened.call('/api/me', null, {now: expiry()});
+  assert.equal(expired.user, null);
+  assert.equal(expired.set, null);
+  assert.equal((await reopened.call('/api/sync', {}, {now: expiry() + 1})).status, 401);
+});
+test('signing out revokes a renewed cookie even when another tab kept a copy', async () => {
+  const env = {DB: database()}, a = client(env), start = 1e12;
+  await a.call('/api/signup', ada, {now: start});
+  const now = start + 2 * 864e5;
+  const cookie = a.jar;
+  assert.ok((await a.call('/api/me', null, {now})).set);
+  assert.match((await a.call('/api/logout', {}, {now})).set, /Max-Age=0$/);
+  const stale = await client(env).call('/api/me', null, {now: now + 864e5, headers: {cookie}});
+  assert.equal(stale.user, null);
+  assert.equal(stale.set, null);
+});
+test('a stale reader cannot upload progress to or delete a different signed-in account', async () => {
+  const env = {DB: database()}, a = client(env), b = client(env), start = 1e12;
+  const {user} = await a.call('/api/signup', ada, {now: start});
+  const other = await b.call('/api/signup', {...ada, email: 'other@example.com'}, {now: start});
+  const now = start + 2 * 864e5;
+  const sync = await b.call('/api/sync', {userId: user.id, changes: [{k: 'ch:JHN.1', v: true, t: 1}]}, {now});
+  assert.equal(sync.status, 401);
+  assert.equal(sync.set, null);
+  assert.equal((await b.call('/api/delete', {userId: user.id, secret: ada.secret}, {now})).status, 401);
+  const valid = await b.call('/api/sync', {userId: other.user.id}, {now});
+  assert.deepEqual(valid.records, []);
+  assert.ok(valid.set);
+});
+test('a different reader cannot replace the session or reset a password during offline recovery', async () => {
+  const env = {DB: database()}, reader = client(env), device = client(env);
+  const {recovery} = await reader.call('/api/signup', ada);
+  const {user} = await device.call('/api/signup', {...ada, email: 'other@example.com'});
+  const form = {...ada, pendingOwner: user.id};
+  assert.equal((await device.call('/api/login', form)).error, 'owner');
+  assert.equal((await device.call('/api/recover', {...form, recovery, secret: secret('b')})).error, 'owner');
+  assert.equal((await device.call('/api/me')).user.id, user.id);
+  assert.equal((await reader.call('/api/me')).user.email, 'ada@example.com');
+  assert.equal((await reader.call('/api/login', ada)).status, 200);
 });
 test('guessing is slowed down', async () => {
   const env = {DB: database()}, a = client(env); await a.call('/api/signup', ada);

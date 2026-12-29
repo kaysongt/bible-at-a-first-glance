@@ -10,6 +10,19 @@ let clock = 1000;
 const make = (s = memory()) => App.createStore(s, () => clock);
 const readOn = (s, ...days) => days.forEach((d, i) => s.finish('ch:JHN.' + (i + 1) + d, d));
 
+test('a late write cannot put another reader’s notes back after logout', () => {
+  const storage = memory(), active = make(storage);
+  active.adopt('first');
+  const stale = make(storage);
+  active.clear();
+  stale.set('nt:JHN.1.1', {text: 'private'});
+  assert.equal(make(storage).owner, null);
+  active.adopt('second');
+  stale.setPref('aud', 'kids');
+  const fresh = make(storage);
+  assert.equal(fresh.owner, 'second');
+  assert.equal(fresh.get('nt:JHN.1.1'), null);
+});
 test('calendar maths ignores clock changes and leap days', () => {
   assert.equal(D.diff('2026-03-28', '2026-03-30'), 2);
   assert.equal(D.add('2026-10-24', 2), '2026-10-26');
