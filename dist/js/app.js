@@ -1,7 +1,9 @@
 'use strict';
 (() => {
   const {$, el, t, dates: D} = App;
-  const store = App.store = App.createStore(localStorage);
+  let storage;
+  try { storage = window.localStorage; } catch { /* The host may disable device storage. */ }
+  const store = App.store = App.createStore(storage);
   store.migrate();
   const guess = () => { for (const l of navigator.languages || []) { const code = l.slice(0, 2).toLowerCase(); if (App.LANGS[code]) return code; } return 'en'; };
   App.lang = store.pref('lang') in App.LANGS ? store.pref('lang') : guess();
@@ -31,7 +33,15 @@
     const mark = App.arch(0); mark.id = 'mark'; $('mark').replaceWith(mark);
   }
   App.setLang = lang => {
-    App.lang = lang; store.setPref('lang', lang); shell(); tellWorker();
+    App.lang = lang;
+    if (App.account.locked) App.account.choices.lang = lang;
+    else store.setPref('lang', lang);
+    shell(); tellWorker();
+    if (App.account.locked) {
+      App.welcome();
+      $('welcome-language').focus();
+      return;
+    }
     const open = $('sheet').classList.contains('welcome') && $('sheet').open;
     App.switching = open;
     App.go(true).then(() => { if (open) { App.welcome(); App.switching = false; $('welcome-language').focus(); } });
@@ -58,6 +68,24 @@
   }
   // Draws the current address. `keep` holds the scroll position, for a redraw of the same page.
   App.go = async (keep = false) => {
+    if (!App.account.ready || $('sheet').open && $('sheet').classList.contains('entry')) return;
+    if (App.account.locked) {
+      ++turn;
+      document.activeElement?.blur();
+      App.speaker.stop();
+      $('audio').pause();
+      leaving.forEach(fn => fn());
+      live = []; leaving = []; hero = track = null;
+      document.body.setAttribute('data-opening', '');
+      document.body.classList.remove('over', 'atop');
+      document.title = t('appName');
+      $('main').replaceChildren();
+      App.restPictures();
+      if (App.account.state === 'signin') App.accountSheet('login');
+      else App.welcome();
+      return;
+    }
+    document.body.removeAttribute('data-opening');
     const mine = ++turn, [tab, render] = match(location.hash), main = $('main');
     if (!keep) App.closeSheet();
     App.speaker.stop();
@@ -122,7 +150,18 @@
   const newDay = () => { if (!document.hidden && shownDay !== D.today() && !$('sheet').open && !/TEXTAREA|INPUT/.test(document.activeElement?.tagName)) App.go(); };
   document.addEventListener('visibilitychange', newDay);
   setInterval(newDay, 60000);
-  addEventListener('storage', () => { store.reload(); });
+  addEventListener('storage', event => {
+    // Another tab signed out, switched accounts or signed back in. Recheck the
+    // cookie before displaying or uploading anything from that tab's store.
+    if (event.key === 'upgrade-reader-device' || event.key === null) {
+      const device = App.device();
+      if (device.user?.id !== App.account.user?.id || device.signedOut && App.account.user) location.reload();
+    } else if (event.key === 'upgrade-reader-v2') {
+      const owner = JSON.parse(event.newValue || '{}').owner ?? null;
+      if (owner !== store.owner) location.reload();
+      else store.reload();
+    }
+  });
   addEventListener('beforeinstallprompt', event => { event.preventDefault(); App.installPrompt = event; });
 
   // The offline worker writes reminder messages in the reader's language.
@@ -134,7 +173,7 @@
     let fresh = false, touched = false;
     for (const kind of ['pointerdown', 'keydown', 'wheel']) addEventListener(kind, () => { touched = true; }, {once: true, passive: true});
     const swap = () => {
-      if (!fresh || (touched && !document.hidden) || App.speaker.on || !$('audio').paused) return;
+      if (!fresh || (touched && !document.hidden) || App.speaker.on || !$('audio').paused || $('sheet').querySelector('output.code, input[type=password]')) return;
       document.activeElement?.blur(); // a note being written is saved first
       location.reload();
     };
@@ -148,6 +187,13 @@
   document.querySelector('.skip').onclick = event => { event.preventDefault(); $('main').focus(); };
   $('comfort-button').onclick = App.comfortSheet;
   appearance(); shell(); tellWorker();
-  App.go().then(() => { if (!store.pref('welcomed') && document.body.dataset.tab === 'today') App.welcome(); });
-  App.account.start().then(() => { if (App.account.user && store.owner) store.setPref('name', App.account.user.name || null); });
+  $('main').append(el('p.loading', {role: 'status'}, App.arch(0.5), t('loading')));
+  App.account.onchange(() => {
+    if (App.account.ready && App.account.state === 'signin') App.go();
+  });
+  App.account.start().then(async () => {
+    if (store.pref('lang') in App.LANGS) { App.lang = store.pref('lang'); shell(); tellWorker(); }
+    await App.go();
+    if (!App.account.available && !store.pref('welcomed') && document.body.dataset.tab === 'today') App.welcome();
+  });
 })();

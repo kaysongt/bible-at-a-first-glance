@@ -62,9 +62,21 @@
     return box;
   }
 
-  const errors = {wrong: 'errWrong', taken: 'errTaken', email: 'errEmail', password: 'errPassword', adult: 'errAdult', code: 'errCode', slow: 'errSlow'};
+  const errors = {wrong: 'errWrong', taken: 'errTaken', email: 'errEmail', name: 'errName', owner: 'restoreOwner', password: 'errPassword', adult: 'errAdult', code: 'errCode', slow: 'errSlow'};
   const field = (id, label, props = {}, hint) => el('div.field', null, el('label', {htmlFor: id}, label), el('input', {id, name: id, required: true, ...props, aria: hint ? {describedby: id + '-hint'} : {}}), hint && el('p.hint', {id: id + '-hint'}, hint));
-  App.accountSheet = mode => {
+  function entrySheet(title, content) {
+    const sheet = App.sheet(title, content, {locked: true});
+    sheet.classList.add('entry');
+    sheet.scrollTop = 0;
+    return sheet;
+  }
+  function openReader() {
+    App.closeSheet();
+    const lang = App.store.pref('lang');
+    if (lang && lang !== App.lang && lang in App.LANGS) App.setLang(lang);
+    else App.go(true);
+  }
+  App.accountSheet = (mode, email = '') => {
     const problem = el('p.problem', {role: 'alert', id: 'form-problem'}), create = mode === 'create', recover = mode === 'recover';
     const submit = el('button.button.primary.full', {type: 'submit'}, t(create ? 'createAccount' : recover ? 'setPassword' : 'signIn'));
     const show = (key, id) => { problem.textContent = t(key); if (id) { const input = form.elements[id]; input.setAttribute('aria-invalid', 'true'); input.focus(); } };
@@ -74,41 +86,53 @@
       for (const input of form.elements) input.removeAttribute('aria-invalid');
       problem.textContent = '';
       const v = Object.fromEntries(new FormData(form));
+      if (create && !v.name.replace(/[<>]/g, '').trim()) return show('errName', 'name');
       if (!/^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$/.test(v.email)) return show('errEmail', 'email');
       if ((create || recover) && [...v.password].length < 10) return show('errPassword', 'password');
       if (!v.password) return show('errWrong', 'password');
       if (create && !v.adult) return show('errAdult', 'adult');
-      const label = submit.textContent; submit.disabled = true; submit.textContent = t('working');
+      const label = submit.textContent; submit.textContent = t('working');
+      for (const button of form.querySelectorAll('button')) button.disabled = true;
       try {
         const result = await App.account[create ? 'signup' : recover ? 'recover' : 'login']({...v, adult: Boolean(v.adult)});
-        if (result.recovery) codeSheet(result); else { App.closeSheet(); App.say(t('welcomeBack', {name: result.user.name || result.user.email})); }
-        App.go(true);
-      } catch (error) { show(errors[error.code] || 'errNetwork', {wrong: 'password', taken: 'email', email: 'email', code: 'recovery'}[error.code]); }
-      finally { submit.disabled = false; submit.textContent = label; }
+        if (result.recovery) codeSheet(result);
+        else if (App.account.locked) show('cookiesNeeded');
+        else { openReader(); App.say(t('welcomeBack', {name: result.user.name || result.user.email})); }
+      } catch (error) { show(errors[error.code] || 'errNetwork', {wrong: 'password', taken: 'email', name: 'name', email: 'email', code: 'recovery'}[error.code]); }
+      finally {
+        for (const button of form.querySelectorAll('button')) button.disabled = false;
+        submit.textContent = label;
+      }
     }},
       recover && el('p', null, t('recoverLead')),
-      create && field('name', t('name'), {autocomplete: 'given-name', maxLength: 60, required: false}),
-      field('email', t('email'), {type: 'email', autocomplete: 'email', inputMode: 'email'}),
+      !recover && App.account.state === 'signin' && el('p.notice', null, t(App.account.needsOwner ? 'restoreOwner' : 'syncSignin')),
+      create && field('name', t('name'), {autocomplete: 'given-name', maxLength: 60}),
+      field('email', t('email'), {type: 'email', value: email, autocomplete: 'username', inputMode: 'email', autocapitalize: 'none', spellcheck: 'false'}),
       recover && field('recovery', t('recoveryCode'), {autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false'}),
       field('password', t(recover ? 'newPassword' : 'password'), {type: 'password', autocomplete: create || recover ? 'new-password' : 'current-password'}, create || recover ? t('passwordHint') : ''),
-      create && el('label.check', null, el('input', {type: 'checkbox', name: 'adult'}), el('span', null, t('adultCheck'))), problem, submit,
-      el('div.links', null, el('button.text-button', {type: 'button', onclick: () => App.accountSheet(create ? 'login' : 'create')}, t(create ? 'haveAccount' : 'noAccount')), mode === 'login' && el('button.text-button', {type: 'button', onclick: () => App.accountSheet('recover')}, t('forgot'))));
-    App.sheet(t(create ? 'createAccount' : recover ? 'forgot' : 'signIn'), [create && el('p', null, t('accountLead')), form]);
-    form.querySelector('input').focus();
+      create && el('label.check', null, el('input', {type: 'checkbox', name: 'adult'}), el('span', null, t('adultCheck'))),
+      create && el('details', null, el('summary', null, t('privacy')), el('p.hint', null, t('privacyText'))),
+      el('p.hint', null, t('staySignedIn')), problem, submit,
+      el('div.links', null,
+        (create || recover || !App.account.needsOwner) && el('button.text-button', {type: 'button', onclick: () => App.accountSheet(create || recover ? 'login' : 'create', form.elements.email.value)}, t(create ? 'haveAccount' : recover ? 'signIn' : 'noAccount')),
+        mode === 'login' && el('button.text-button', {type: 'button', onclick: () => App.accountSheet('recover', form.elements.email.value)}, t('forgot'))),
+      el('button.text-button.entry-back', {type: 'button', onclick: () => App.welcome()}, glyph('left'), t('back')));
+    entrySheet(t(create ? 'createAccount' : recover ? 'forgot' : 'signIn'), [form]);
   };
   function codeSheet({recovery, user}) {
-    App.sheet(t('keepCode'), [el('p', null, t('keepCodeLead')), el('output.code', null, recovery), el('div.actions', null,
-      el('button.button.quiet', {type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(recovery); App.say(t('copied')); } catch { /* shown above */ } }}, glyph('copy'), t('copy')),
+    entrySheet(t('keepCode'), [el('p', null, t('keepCodeLead')), el('output.code', null, recovery), el('div.actions', null,
+      el('button.button.quiet', {type: 'button', onclick: async e => { const button = e.currentTarget; try { await navigator.clipboard.writeText(recovery); button.textContent = t('copied'); } catch { /* shown above */ } }}, glyph('copy'), t('copy')),
       el('button.button.quiet', {type: 'button', onclick: () => App.download(new Blob([t('appName') + '\n' + user.email + '\n' + t('recoveryCode') + ': ' + recovery + '\n'], {type: 'text/plain'}), 'recovery-code.txt')}, glyph('download'), t('downloadCode'))),
-      el('button.button.primary.full', {type: 'button', onclick: App.closeSheet}, t('codeSaved'))], {locked: true});
+      App.account.locked && el('p.problem', {role: 'alert'}, t('cookiesNeeded')),
+      el('button.button.primary.full', {type: 'button', onclick: openReader}, t('codeSaved'))]);
   }
+  let entryNotice;
   function account() {
     const box = el('section', {id: 'account'}), a = App.account;
     const paint = () => box.replaceChildren(el('h2', null, t('account')), ...(a.user ? [
-      el('div.account', null, glyph('cloud'), el('div', null, el('strong', null, a.user.email), el('p', {role: 'status'}, t({ok: 'syncOk', busy: 'syncBusy', signin: 'syncSignin'}[a.state] || 'syncWaiting')))),
-      el('div.row', null, a.state === 'signin' && el('button.button.primary', {type: 'button', onclick: () => App.accountSheet('login')}, t('signIn')),
-        el('button.button.quiet', {type: 'button', onclick: async () => { try { await a.logout(); App.say(t('signedOut')); App.go(true); } catch (e) { App.say(t(e.code === 'unsynced' ? 'signOutUnsynced' : 'errNetwork')); } }}, t('signOut')))]
-      : a.available ? [el('p', null, t('accountLead')), el('div.row', null, el('button.button.primary', {type: 'button', onclick: () => App.accountSheet('create')}, t('createAccount')), el('button.button.quiet', {type: 'button', onclick: () => App.accountSheet('login')}, t('signIn')))]
+      el('div.account', null, glyph('cloud'), el('div', null, el('strong', null, a.user.email), el('p', {role: 'status'}, t({ok: 'syncOk', busy: 'syncBusy'}[a.state] || 'syncWaiting')))),
+      el('div.row', null,
+        el('button.button.quiet', {type: 'button', onclick: async () => { try { await a.logout(); entryNotice = 'signedOut'; App.go(true); } catch (e) { App.say(t(e.code === 'unsynced' ? 'signOutUnsynced' : 'errNetwork')); } }}, t('signOut')))]
         : [el('p', null, t('accountNone'))]));
     paint(); App.leaving(a.onchange(paint));
     return box;
@@ -158,7 +182,7 @@
       const problem = el('p.problem', {role: 'alert'});
       App.sheet(t('deleteAccount'), el('form', {onsubmit: async e => {
         e.preventDefault(); const button = e.target.querySelector('[type=submit]'); button.disabled = true;
-        try { await App.account.remove(e.target.elements.password.value); App.closeSheet(); App.say(t('deleted')); App.go(true); } catch (error) { problem.textContent = t(errors[error.code] || 'errNetwork'); button.disabled = false; }
+        try { await App.account.remove(e.target.elements.password.value); App.closeSheet(); entryNotice = 'deleted'; App.go(true); } catch (error) { problem.textContent = t(errors[error.code] || 'errNetwork'); button.disabled = false; }
       }}, el('p', null, t('deleteLead')), field('password', t('password'), {type: 'password', autocomplete: 'current-password'}), problem, el('button.button.danger.full', {type: 'submit'}, t('deleteAccount'))));
     };
     return el('section', {id: 'data'}, el('h2', null, t('yourData')), el('div.stack', null, App.installPrompt && el('button.button.primary.full', {type: 'button', onclick: async () => { App.installPrompt.prompt(); App.installPrompt = null; }}, t('install')),
@@ -167,6 +191,24 @@
       el('details', null, el('summary', null, t('privacy')), el('p', null, t('privacyText'))), el('details', null, el('summary', null, t('about')), el('p', null, t('aboutBook')), el('p', null, t('aboutBible')), el('p', null, t('aboutPictures'))));
   }
   App.welcome = () => {
+    if (App.account.locked) {
+      const returning = App.device().signedOut;
+      const create = !App.account.needsOwner && el('button.button.full' + (returning ? '.quiet' : '.primary'), {type: 'button', onclick: () => App.accountSheet('create')}, t('createAccount'));
+      const login = el('button.button.full' + (returning ? '.primary' : '.quiet'), {type: 'button', onclick: () => App.accountSheet('login')}, t('signIn'));
+      const importing = !App.store.owner && App.store.changes(Infinity).some(r => !r.k.startsWith('pref:') && r.v !== null);
+      const sheet = entrySheet(t('appName'), [
+        entryNotice && el('p.notice', {role: 'status'}, t(entryNotice)),
+        el('p.entry-lead', null, t(App.account.needsOwner ? 'restoreOwner' : 'entryLead')),
+        importing && el('p.hint', null, t('importLead')),
+        languageField('welcome-language'),
+        el('div.field', null, el('span.label', null, t('edition')), App.audPicker(App.account.choices.aud || App.store.pref('aud', 'adults'), a => { App.account.choices.aud = a; })),
+        el('div.stack', null, returning ? [login, create] : [create, login])
+      ]);
+      entryNotice = null;
+      sheet.classList.add('entry-welcome');
+      sheet.prepend(App.picture(App.place('galilee'), {sizes: '30rem'}));
+      return;
+    }
     const seen = () => App.store.setPref('welcomed', true);
     App.sheet(t('welcome'), [App.picture(App.placeFor(D.reading(D.today()), App.store.pref('aud', 'adults')), {live: true, sizes: '34rem'}), el('p', null, t('welcomeLead')), languageField('welcome-language'), el('p.label', null, t('edition')), App.audPicker(App.store.pref('aud', 'adults'), a => { App.store.setPref('aud', a); App.go(true); }),
       el('button.button.primary.full', {type: 'button', onclick: App.closeSheet}, t('begin'))], {onclose: () => { App.restPictures(); if (!App.switching) seen(); }});

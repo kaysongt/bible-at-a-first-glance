@@ -10,7 +10,12 @@
   };
   const api = async (path, data) => {
     let response;
-    try { response = await fetch('api/' + path, data ? {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(data)} : {}); }
+    try {
+      const options = {credentials: 'same-origin', cache: 'no-store'};
+      if (data) Object.assign(options, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(data)});
+      if ((!data || path === 'sync') && globalThis.AbortSignal?.timeout) options.signal = AbortSignal.timeout(8000);
+      response = await fetch('api/' + path, options);
+    }
     catch { throw Object.assign(new Error('network'), {code: 'network'}); }
     let result = null;
     try { result = await response.json(); } catch { /* a static host answers with a page */ }
@@ -19,7 +24,9 @@
   };
   const listeners = new Set();
   const account = App.account = {
-    ready: false, available: false, push: null, user: null, state: 'off',
+    ready: false, available: false, push: null, user: null, state: 'off', choices: {},
+    get locked() { return this.available && (!this.user || this.state === 'signin'); },
+    get needsOwner() { return Boolean(App.store.owner && App.store.pending); },
     onchange: fn => { listeners.add(fn); return () => listeners.delete(fn); }
   };
   const update = patch => { Object.assign(account, patch); listeners.forEach(fn => fn()); };
@@ -31,54 +38,86 @@
     const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('bible-at-a-glance:' + email.trim().toLowerCase()), iterations: 600000}, key, 256);
     return btoa(String.fromCharCode(...new Uint8Array(bits))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
-  async function enter(result) {
-    App.store.adopt(result.user.id);
-    if (result.user.name) App.store.setPref('name', result.user.name);
-    App.device({user: result.user});
-    update({user: result.user, state: 'busy'});
+  function attach(user, creating = false) {
+    const switching = App.store.owner && App.store.owner !== user.id;
+    if (switching && account.needsOwner) throw Object.assign(new Error('owner'), {code: 'owner'});
+    if (switching) App.device({place: null, heard: null, reminder: null});
+    App.store.adopt(user.id);
+    // First-visit selections belong to the reader who signs in, never a previous owner.
+    if (creating) {
+      account.choices.lang ??= App.lang;
+      account.choices.aud ??= App.store.pref('aud', 'adults');
+    }
+    for (const [key, value] of Object.entries(account.choices)) App.store.setPref(key, value);
+    account.choices = {};
+    App.store.setPref('name', user.name || null);
+    App.store.setPref('welcomed', true);
+    App.store.setPref('migrated', true);
+    App.device({user, signedOut: false});
+    update({user, state: 'busy'});
+  }
+  async function enter(result, creating = false) {
+    attach(result.user, creating);
     await account.sync();
     const {reminder} = App.device();
-    if (reminder) account.remind(reminder.minute).catch(() => {}); // ties this device's reminder to the account
+    if (account.user && reminder) account.remind(reminder.minute).catch(() => {}); // ties this device's reminder to the account
     return result;
   }
-  account.signup = async ({email, password, name, adult}) => enter(await api('signup', {email, name, adult, secret: await secret(email, password)}));
-  account.login = async ({email, password}) => enter(await api('login', {email, secret: await secret(email, password)}));
-  account.recover = async ({email, password, recovery}) => enter(await api('recover', {email, recovery, secret: await secret(email, password)}));
+  account.signup = async ({email, password, name, adult}) => {
+    if (account.needsOwner) throw Object.assign(new Error('owner'), {code: 'owner'});
+    return enter(await api('signup', {email, name, adult, secret: await secret(email, password)}), true);
+  };
+  const pendingOwner = () => account.needsOwner ? App.store.owner : undefined;
+  account.login = async ({email, password}) => enter(await api('login', {email, pendingOwner: pendingOwner(), secret: await secret(email, password)}));
+  account.recover = async ({email, password, recovery}) => enter(await api('recover', {email, recovery, pendingOwner: pendingOwner(), secret: await secret(email, password)}));
+  function forgetReader() {
+    clearTimeout(timer);
+    App.store.clear();
+    App.device({user: null, signedOut: true, place: null, heard: null, reminder: null});
+    update({user: null, state: 'off'});
+  }
   account.logout = async () => {
     await account.sync();
     if (App.store.pending) throw Object.assign(new Error('unsynced'), {code: 'unsynced'});
     await account.remindOff().catch(() => {});
     await api('logout', {});
-    App.store.clear();
-    App.device({user: null});
-    update({user: null, state: 'off'});
+    forgetReader();
   };
   account.remove = async password => {
-    await api('delete', {secret: await secret(account.user.email, password)});
-    App.store.clear();
-    App.device({user: null, reminder: null});
-    update({user: null, state: 'off'});
+    await api('delete', {userId: account.user.id, secret: await secret(account.user.email, password)});
+    forgetReader();
   };
 
   let running = null, again = false, timer;
+  function expire() {
+    clearTimeout(timer);
+    App.device({signedOut: true, user: null});
+    update({user: null, state: 'signin'});
+  }
   account.sync = () => {
-    if (!account.user) return Promise.resolve();
+    const reader = account.user;
+    const current = () => reader && account.user === reader && App.store.owner === reader.id;
+    if (!current()) return Promise.resolve();
     if (running) { again = true; return running; }
     running = (async () => {
       update({state: 'busy'});
       try {
         let more = true;
-        while (more || App.store.pending || again) {
+        while (current() && (more || App.store.pending || again)) {
           again = false;
           const changes = App.store.changes();
-          const result = await api('sync', {since: App.store.rev, changes});
+          const result = await api('sync', {userId: reader.id, since: App.store.rev, changes});
+          if (!current()) return;
           App.store.confirm(changes);
           App.store.merge(result.records, result.rev);
           more = result.more;
         }
-        update({state: 'ok'});
+        if (current()) update({state: 'ok'});
       } catch (error) {
-        update({state: error.status === 401 ? 'signin' : 'waiting'});
+        if (current()) {
+          if (error.status === 401) expire();
+          else update({state: 'waiting'});
+        }
       } finally { running = null; }
     })();
     return running;
@@ -90,16 +129,28 @@
     addEventListener('online', account.sync);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) account.sync(); else if (App.store.pending) account.sync(); });
     if (globalThis.EMBEDDED_DATA) { update({ready: true}); return; }
-    // Show the last known account straight away; the server confirms it when there is a connection.
-    const known = App.device().user;
-    if (known && App.store.owner === known.id) update({user: known, state: 'waiting', available: true});
+    // Only the server can confirm a session. A saved profile is for offline reading.
+    const device = App.device();
+    const known = !device.signedOut && device.user?.id === App.store.owner && device.user;
     try {
       const config = await api('config');
-      update({available: config.accounts, push: config.push});
-      const {user} = await api('me');
-      if (user) { if (App.store.owner !== user.id) App.store.adopt(user.id); App.device({user}); update({user}); account.sync(); }
-      else if (account.user) update({state: 'signin'});
-    } catch { /* offline, or a host without accounts */ }
+      App.device({accounts: config.accounts});
+      update({available: config.accounts || Boolean(App.store.owner || device.signedOut), push: config.push});
+      if (config.accounts) {
+        const {user} = await api('me');
+        if (user) { attach(user); await account.sync(); }
+        else if (App.store.owner) expire();
+      }
+    } catch (error) {
+      if (error.code === 'owner' || error.status === 401) {
+        expire();
+      } else if (known) {
+        update({available: true, user: known, state: 'waiting'});
+      } else if (device.signedOut || account.available || App.store.owner || device.accounts === true ||
+          (device.accounts !== false && ![200, 404].includes(error.status))) {
+        update({available: true, state: 'waiting'});
+      } else if ([200, 404].includes(error.status)) App.device({accounts: false});
+    }
     update({ready: true});
   };
 

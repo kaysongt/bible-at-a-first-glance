@@ -12,7 +12,7 @@ before(async () => { browser = await chromium.launch(); });
 after(() => browser.close());
 
 const all = {concurrency: 6};
-async function open(hash = '#/today', {prefs = {}, rec = {}, welcomed = true, time, base = BASE, context, ...options} = {}) {
+async function open(hash = '#/today', {prefs = {}, rec = {}, welcomed = true, accounts = false, time, base = BASE, context, ...options} = {}) {
   const c = context || await browser.newContext({viewport: {width: 390, height: 844}, reducedMotion: 'reduce', locale: 'en-US', timezoneId: 'America/New_York', ...options});
   if (!context) await c.addInitScript(([prefs, rec, welcomed]) => {
     if (localStorage['upgrade-reader-v2']) return;
@@ -24,8 +24,10 @@ async function open(hash = '#/today', {prefs = {}, rec = {}, welcomed = true, ti
   page.on('pageerror', e => page.errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/ERR_INTERNET|Failed to load resource/.test(m.text())) page.errors.push(m.text()); });
   if (time) await page.clock.install({time: new Date(time)});
+  // Reading tests exercise the device-only edition. Account tests use the real Worker.
+  if (!accounts && base === BASE) await page.route('**/api/config', r => r.fulfill({json: {accounts: false, push: null}}));
   await page.goto(base + hash);
-  await page.locator('main h1').first().waitFor();
+  await page.locator(accounts ? 'dialog.entry[open] h2' : 'main h1').first().waitFor();
   return page;
 }
 const done = async page => { assert.deepEqual(page.errors, []); await page.context().close(); };
@@ -49,11 +51,15 @@ test('browser', all, async t => {
       await page.waitForFunction(old => document.querySelector('main h1').innerText !== old && /Today, December 24/.test(document.querySelector('.chip').innerText), before);
       await done(page);
     }),
-    job('first load fetches one edition only', async () => {
+    job('first visit waits for sign-in on every route', async () => {
       const c = await browser.newContext({serviceWorkers: 'block'}), page = await c.newPage(), got = [];
       page.on('request', r => got.push(new URL(r.url()).pathname));
-      await page.goto(BASE); await page.locator('dialog h2').waitFor();
-      assert.deepEqual(got.filter(x => /^\/(data|bible)\//.test(x)), ['/data/en-adults.json']);
+      await page.goto(BASE + '#/plans'); await page.locator('dialog.entry-welcome').waitFor();
+      await page.keyboard.press('Escape');
+      await page.goto(BASE + '#/today');
+      await page.getByRole('button', {name: 'Create account'}).waitFor();
+      assert.equal(await page.locator('main h1').count(), 0);
+      assert.deepEqual(got.filter(x => /^\/(data|bible)\//.test(x)), []);
       await c.close();
     }),
     job('welcome: language and edition', async () => {
@@ -94,6 +100,7 @@ test('browser', all, async t => {
       const page = await open('#/plan/peace', {time: '2026-06-10T09:00:00-04:00'});
       await page.getByRole('button', {name: 'Start this plan'}).click();
       await page.getByRole('link', {name: 'Read day 1'}).click();
+      await page.locator('.dock-done').waitFor({state: 'attached'});
       await toolbar(page); await page.locator('.dock-done').click();
       await page.getByRole('link', {name: 'Back to the plan'}).click();
       await page.getByText('You are on track').waitFor();
@@ -224,10 +231,58 @@ test('browser', all, async t => {
       page.errors.length = 0;
       await done(page);
     }),
+    job('onboarding saves preferences, reopens deep links and protects unsynced notes', async () => {
+      const email = 'return' + Date.now() + '@example.com', password = 'a morning on the lake';
+      const page = await open('#/plan/peace', {welcomed: false, accounts: true, locale: 'pt-BR'});
+      const box = page.locator('dialog.entry');
+      assert.equal(await page.evaluate(() => document.documentElement.lang), 'pt');
+      await box.locator('select').selectOption('fr');
+      await box.getByRole('radio', {name: 'Enfants'}).check();
+      await box.getByRole('button', {name: 'Créer un compte'}).click();
+      await box.locator('#name').fill('Pat');
+      await box.locator('#email').fill(email);
+      await box.locator('#password').fill(password);
+      await box.getByRole('checkbox').check();
+      await box.locator('button[type=submit]').click();
+      await box.locator('.code').waitFor();
+      await box.locator('.primary').click();
+      await page.locator('main h1').first().waitFor();
+      assert.equal(new URL(page.url()).hash, '#/plan/peace');
+      const {cookies} = await page.context().storageState();
+      const session = cookies.find(c => c.name === 'session');
+      assert(session.httpOnly && session.secure && session.expires > Date.now() / 1000 + 179 * 86400);
+      const saved = await page.evaluate(() => JSON.stringify(localStorage));
+      assert(!saved.includes(password) && !saved.includes(session.value));
+      // The persisted cookie alone can restore a signed-in reader on a new launch.
+      const restart = await browser.newContext({storageState: {cookies, origins: []}});
+      const other = await restart.newPage();
+      await other.goto(BASE + '#/plans'); await other.locator('main h1').first().waitFor();
+      assert.deepEqual(await other.evaluate(() => [App.account.user.name, App.lang, App.store.pref('aud')]), ['Pat', 'fr', 'kids']);
+      await restart.close();
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.context().setOffline(true);
+      await page.reload(); await page.locator('main h1').first().waitFor();
+      await page.evaluate(() => App.store.set('nt:JHN.2.3', {text: 'a private note'}));
+      await page.context().clearCookies();
+      await page.context().setOffline(false);
+      await box.locator('#email').waitFor();
+      assert.equal(await page.locator('main h1').count(), 0);
+      assert.equal(await page.evaluate(() => App.account.needsOwner), true);
+      await box.locator('#email').fill(email);
+      await box.locator('#password').fill(password);
+      await box.locator('button[type=submit]').click();
+      await page.locator('main h1').first().waitFor();
+      assert.equal((await records(page))['nt:JHN.2.3'].text, 'a private note');
+      assert.equal(await page.evaluate(() => App.store.pending), 0);
+      await done(page);
+    }),
     job('account: create, second device, offline changes, recovery, delete', async () => {
-      const email = 'reader' + Date.now() + '@example.com', a = await open('#/you', {rec: {'ch:JHN.1': {on: '2026-01-02'}}});
+      const email = 'reader' + Date.now() + '@example.com', a = await open('#/you', {accounts: true, rec: {'ch:JHN.1': {on: '2026-01-02'}}});
       const box = p => p.locator('dialog');
+      await a.getByText('Signing in will add', {exact: false}).waitFor();
       await a.getByRole('button', {name: 'Create account'}).click();
+      await box(a).getByRole('button', {name: 'Create account'}).click();
+      await box(a).getByText('Enter your first name.').waitFor();
       await box(a).getByLabel('First name').fill('Sam');
       await box(a).getByLabel('Email').fill(email);
       await box(a).getByLabel('Password').fill('short');
@@ -241,9 +296,10 @@ test('browser', all, async t => {
       await a.getByText('Saved to your account').waitFor();
       assert.equal(await heading(a), 'Welcome, Sam');
 
-      const b = await open('#/you');
+      const b = await open('#/you', {accounts: true});
       const signIn = async (p, password) => { await p.getByRole('button', {name: 'Sign in'}).click(); await box(p).getByLabel('Email').fill(email); await box(p).getByLabel('Password').fill(password); await box(p).getByRole('button', {name: 'Sign in'}).click(); };
       await signIn(b, 'wrong password'); await box(b).getByText('do not match').waitFor(); await b.keyboard.press('Escape');
+      await box(b).getByRole('button', {name: 'Back', exact: true}).click();
       await signIn(b, 'morning light 26'); await b.getByText('Saved to your account').waitFor();
       assert.deepEqual((await records(b))['ch:JHN.1'], {on: '2026-01-02'});
 
@@ -256,7 +312,13 @@ test('browser', all, async t => {
       assert.equal((await records(a))['nt:JHN.2.1'].text, 'offline é');
       assert.deepEqual(await records(a), await records(b));
 
-      await a.getByRole('button', {name: 'Sign out'}).click(); await a.getByText('This device is clear').waitFor();
+      const tab = await a.context().newPage();
+      await tab.goto(BASE + '#/you'); await tab.getByText('Welcome, Sam').waitFor();
+      await a.getByRole('button', {name: 'Sign out'}).click();
+      await box(a).getByText('This device is clear').waitFor();
+      await tab.locator('dialog.entry-welcome').waitFor();
+      assert.equal(await tab.locator('main h1').count(), 0);
+      await tab.close();
       assert(!Object.keys(await records(a)).some(k => !k.startsWith('pref:')));
       await a.getByRole('button', {name: 'Sign in'}).click(); await a.getByRole('button', {name: 'I forgot my password'}).click();
       await box(a).getByLabel('Email').fill(email); await box(a).getByLabel('Recovery code').fill(code); await box(a).getByLabel('New password').fill('evening light 26');
@@ -264,12 +326,13 @@ test('browser', all, async t => {
       assert.notEqual(await box(a).locator('.code').innerText(), code);
       await box(a).getByRole('button', {name: 'I have saved it'}).click();
       await a.waitForFunction(() => App.store.get('ch:JHN.2'));
-      await b.evaluate(() => App.account.sync()); await b.getByText('Sign in again').waitFor();
+      await b.evaluate(() => App.account.sync()); await box(b).locator('#email').waitFor();
+      assert.equal(await b.evaluate(() => App.account.user), null);
 
       await a.getByRole('button', {name: 'Delete my account'}).click();
       await box(a).getByLabel('Password').fill('evening light 26');
       await box(a).getByRole('button', {name: 'Delete my account'}).click();
-      await a.getByText('Your account is deleted').waitFor();
+      await box(a).getByText('Your account is deleted').waitFor();
       a.errors.length = b.errors.length = 0;
       await done(a); await done(b);
     }),
@@ -315,8 +378,8 @@ test('browser', all, async t => {
         const page = await open('#/today', {viewport: {width: size > 2 ? 320 : 390, height: 780}, prefs: {theme, lang, aud, size, font: size === 5 ? 'clear' : 'book'}, rec: {'hl:JHN.3.16': {c: 'gold'}, 'hl:JHN.3.3': {c: 'rose'}, 'nt:JHN.3.16': {text: 'A note'}, 'en:peace': {start: '2026-01-01', run: 1, state: 'on', aud}, 'bm:dev.kids.3': {}}});
         await page.evaluate(fs.readFileSync(axePath, 'utf8'));
         const problems = [];
-        const check = async where => {
-          const found = await page.evaluate(async () => {
+        const check = async (where, target = page) => {
+          const found = await target.evaluate(async () => {
             const r = await axe.run(document, {runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']});
             const wide = document.documentElement.scrollWidth > innerWidth ? ['page scrolls sideways: ' + [...document.querySelectorAll('main *')].filter(n => n.getBoundingClientRect().right > innerWidth + 1 && !n.closest('svg')).slice(0, 4).map(n => n.tagName + '.' + n.className).join(' ')] : [];
             const box = document.querySelector('dialog[open]') || document.querySelector('main');
@@ -328,11 +391,19 @@ test('browser', all, async t => {
         for (const hash of ['#/today', '#/plans', '#/plan/peace', '#/plan/newtestament', '#/plan/bibleyear/2', '#/bible/JHN/3', '#/bible/PSA/23', '#/you', '#/listen/john-1']) {
           await page.evaluate(h => { location.hash = h; }, hash); await page.waitForTimeout(450); await check(hash);
         }
-        for (const [hash, click] of [['#/today', '.chip'], ['#/bible/JHN/3', '.book-button'], ['#/bible/JHN/3', '.verse[data-v="3"] button'], ['#/you', '#comfort-button'], ['#/you', '#account .button.primary']]) {
+        for (const [hash, click] of [['#/today', '.chip'], ['#/bible/JHN/3', '.book-button'], ['#/bible/JHN/3', '.verse[data-v="3"] button'], ['#/you', '#comfort-button']]) {
           await page.evaluate(h => { App.closeSheet(); location.hash = h; }, hash); await page.waitForTimeout(400); await page.locator(click).first().click(); await page.waitForTimeout(150);
           await page.evaluate(() => { App.$('sheet').scrollTop = 0; }); // a row half under the fixed search box is only scrolling
           await check(hash + ' ' + click);
         }
+        const entry = await open('#/you', {accounts: true, prefs: {theme, lang, aud, size}, viewport: page.viewportSize()});
+        await entry.evaluate(fs.readFileSync(axePath, 'utf8'));
+        await check('onboarding', entry);
+        await entry.locator('dialog .button.primary').click();
+        await check('create account', entry);
+        await entry.locator('.links button').first().click();
+        await check('sign in', entry);
+        await done(entry);
         assert.deepEqual(problems, []);
         await done(page);
       }))

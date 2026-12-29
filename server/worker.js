@@ -2,7 +2,7 @@
 // The reader itself is served from ../dist as static files and works without this server.
 const enc = new TextEncoder();
 const DAY = 864e5;
-const SESSION = 180 * DAY;
+const SESSION = 180 * DAY; // inactivity window, renewed at most once a day
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const b64url = bytes => b64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -70,7 +70,20 @@ const sessionToken = request => (request.headers.get('cookie') || '').match(/(?:
 async function currentUser(request, db, now) {
   const token = sessionToken(request);
   if (!token) return null;
-  return db.prepare('SELECT users.* FROM sessions JOIN users ON users.id = sessions.user WHERE token = ? AND expires > ?').bind(await sha(token), now).first();
+  return db.prepare('SELECT users.*, sessions.expires AS sessionExpires FROM sessions JOIN users ON users.id = sessions.user WHERE token = ? AND expires > ?').bind(await sha(token), now).first();
+}
+// Reopen and sync refresh the same persistent cookie. Compare the old expiry so
+// concurrent requests cannot undo a renewal or bring back a revoked session.
+async function renewSession({request, db, user, now}) {
+  if (!user || user.sessionExpires > now + SESSION - DAY) return {};
+  const token = sessionToken(request);
+  const result = await db.prepare('UPDATE sessions SET expires = ? WHERE token = ? AND expires = ?')
+    .bind(now + SESSION, await sha(token), user.sessionExpires).run();
+  return result.meta.changes ? {'set-cookie': cookie(token, SESSION / 1000)} : {};
+}
+function requireReader(user, data) {
+  // Older clients omit userId. A stale tab must never sync with another reader's cookie.
+  if (!user || ('userId' in data && data.userId !== user.id)) fail(401, 'signin');
 }
 const face = user => ({id: user.id, email: user.email, name: user.name});
 
@@ -134,13 +147,14 @@ export async function sendDue(env, now = Date.now(), send = fetch) {
 
 const routes = {
   'GET /api/config': async ({env}) => json({accounts: Boolean(env.DB), push: env.VAPID_PRIVATE_KEY ? env.VAPID_PUBLIC_KEY : null}),
-  'GET /api/me': async ({user}) => json({user: user ? face(user) : null}),
+  'GET /api/me': async ctx => json({user: ctx.user ? face(ctx.user) : null}, 200, await renewSession(ctx)),
 
   async 'POST /api/signup'({db, data, now, ip}) {
     await limit(db, 'signup ' + ip, 10, 36e5, now);
     const email = cleanEmail(data.email), secret = cleanSecret(data.secret);
     if (data.adult !== true) fail(400, 'adult');
     const user = {id: b64url(random(16)), email, name: cleanName(data.name)};
+    if (!user.name) fail(400, 'name');
     const salt = b64url(random(16)), recovery = recoveryCode();
     try {
       await db.prepare('INSERT INTO users (id, email, name, salt, hash, recovery, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -158,6 +172,7 @@ const routes = {
     const user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
     const hash = await stretch(secret, user?.salt || 'AAAAAAAAAAAAAAAAAAAAAA'); // same work for unknown addresses
     if (!user || !same(hash, user.hash)) fail(401, 'wrong');
+    if (data.pendingOwner && user.id !== data.pendingOwner) fail(409, 'owner');
     await reset();
     return json({user: face(user)}, 200, await openSession(db, user.id, now));
   },
@@ -167,6 +182,7 @@ const routes = {
     const user = await db.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
     const given = await sha(cleanRecovery(data.recovery));
     if (!user || !same(given, user.recovery)) fail(401, 'code');
+    if (data.pendingOwner && user.id !== data.pendingOwner) fail(409, 'owner');
     const salt = b64url(random(16)), recovery = recoveryCode();
     await db.batch([
       db.prepare('UPDATE users SET salt = ?, hash = ?, recovery = ? WHERE id = ?').bind(salt, await stretch(secret, salt), await sha(cleanRecovery(recovery)), user.id),
@@ -180,7 +196,7 @@ const routes = {
     return json({ok: true}, 200, {'set-cookie': cookie('', 0)});
   },
   async 'POST /api/delete'({db, user, data, now, ip}) {
-    if (!user) fail(401, 'signin');
+    requireReader(user, data);
     await limit(db, 'delete ' + user.id + ip, 8, 9e5, now);
     if (!same(await stretch(cleanSecret(data.secret), user.salt), user.hash)) fail(401, 'wrong');
     await db.batch(['records', 'sessions', 'reminders'].map(t => db.prepare(`DELETE FROM ${t} WHERE user = ?`).bind(user.id))
@@ -189,8 +205,9 @@ const routes = {
   },
 
   // Send changes, get everything newer than `since`. Safe to repeat: the newest write for each key wins.
-  async 'POST /api/sync'({db, user, data, now}) {
-    if (!user) fail(401, 'signin');
+  async 'POST /api/sync'(ctx) {
+    const {db, user, data, now} = ctx;
+    requireReader(user, data);
     const since = Number.isSafeInteger(data.since) && data.since >= 0 ? data.since : 0;
     const changes = (Array.isArray(data.changes) ? data.changes : []).slice(0, 400).map(c => cleanChange(c, now));
     if (changes.length) {
@@ -215,7 +232,7 @@ const routes = {
       rows = cut.length ? cut : rows.slice(0, 5000);
     }
     const rev = rows.length ? rows.at(-1).rev : since;
-    return json({rev, more, records: rows.map(r => ({k: r.k, v: JSON.parse(r.v), t: r.t}))});
+    return json({rev, more, records: rows.map(r => ({k: r.k, v: JSON.parse(r.v), t: r.t}))}, 200, await renewSession(ctx));
   },
 
   async 'POST /api/reminder'({db, user, data, now, ip, env}) {
